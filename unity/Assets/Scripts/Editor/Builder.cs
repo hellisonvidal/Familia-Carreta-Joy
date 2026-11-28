@@ -18,8 +18,8 @@ namespace CarretaJoy.EditorTools
     /// </summary>
     public static class Builder
     {
-        public const string VERSION = "0.10.8";
-        public const int VERSION_CODE = 19;
+        public const string VERSION = "0.10.9";
+        public const int VERSION_CODE = 20;
         const string SCENE = "Assets/Scenes/Main.unity";
 
         [MenuItem("Carreta Joy/Preparar projeto")]
@@ -220,7 +220,7 @@ namespace CarretaJoy.EditorTools
             var android = NamedBuildTarget.Android;
             PlayerSettings.companyName = "Familia";
             PlayerSettings.productName = "Carreta Joy 3D";
-            PlayerSettings.SetApplicationIdentifier(android, "com.familia.carretajoy.unity");
+            PlayerSettings.SetApplicationIdentifier(android, "com.familia.carretajoy");
             PlayerSettings.bundleVersion = VERSION;
             PlayerSettings.Android.bundleVersionCode = VERSION_CODE;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
@@ -305,7 +305,7 @@ namespace CarretaJoy.EditorTools
             PlayerSettings.resizableWindow = true;
             PlayerSettings.defaultScreenWidth = 1600; PlayerSettings.defaultScreenHeight = 900;
             PlayerSettings.runInBackground = false;
-            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.familia.carretajoy3d");
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.familia.carretajoy");
             string outPath = Arg("-customBuildPath") ?? "build/StandaloneWindows64/CarretaJoy3D.exe";
             if (!outPath.EndsWith(".exe")) outPath = Path.Combine(outPath, "CarretaJoy3D.exe");
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)));
