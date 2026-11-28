@@ -133,20 +133,32 @@ namespace CarretaJoy.EditorTools
             string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
             if (file != "Run" && file != "Walk" && file != "Sprint_Loop" && file != "Passeio_Loop" && file != "Arthur_AndarCorrer") return;
 
-            // Remove torção lateral nos joelhos/pés e garante leve abertura simétrica (+0.02) no quadril:
+            // Remove torção lateral e adução nos joelhos/pés/quadril:
             // pernas 100% retas e paralelas ao andar/correr, sem curvar para dentro nem encostar uma na outra
             foreach (var b in AnimationUtility.GetCurveBindings(clip))
             {
                 string n = b.propertyName;
+                // zera todas as curvas de Twist In-Out (torção lateral)
                 if (n == "Left Lower Leg Twist In-Out" || n == "Right Lower Leg Twist In-Out"
                  || n == "Left Foot Twist In-Out" || n == "Right Foot Twist In-Out"
                  || n == "Left Upper Leg Twist In-Out" || n == "Right Upper Leg Twist In-Out")
                 {
                     AnimationUtility.SetEditorCurve(clip, b, AnimationCurve.Constant(0f, clip.length, 0f));
                 }
+                // zera adução/abdução do quadril, joelho e tornozelo; abre levemente o quadril (+0.02)
                 else if (n == "Left Upper Leg In-Out" || n == "Right Upper Leg In-Out")
                 {
                     AnimationUtility.SetEditorCurve(clip, b, AnimationCurve.Constant(0f, clip.length, 0.02f));
+                }
+                else if (n == "Left Lower Leg In-Out" || n == "Right Lower Leg In-Out"
+                      || n == "Left Foot In-Out" || n == "Right Foot In-Out")
+                {
+                    AnimationUtility.SetEditorCurve(clip, b, AnimationCurve.Constant(0f, clip.length, 0f));
+                }
+                // centraliza posição X dos pés (evita pé puxado para X=0 pelo FootIK residual)
+                else if (n == "Left Foot Position X" || n == "Right Foot Position X")
+                {
+                    AnimationUtility.SetEditorCurve(clip, b, AnimationCurve.Constant(0f, clip.length, 0f));
                 }
             }
         }
