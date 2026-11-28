@@ -42,24 +42,8 @@ namespace CarretaJoy.EditorTools
             else if (IsAnim(assetPath))
             {
                 mi.animationType = ModelImporterAnimationType.Human;
-                // Usa o Avatar T-pose limpo de Idle.fbx (Mixamo) ou Passeio_Loop.fbx (Quaternius) para evitar que
-                // o Unity gere um Avatar com joelho/pé torcido em clipes que começam com a perna dobrada (Run.fbx, Sprint_Loop.fbx)!
-                string fn = System.IO.Path.GetFileNameWithoutExtension(assetPath);
-                Avatar refAv = null;
-                if (fn == "Run" || fn == "Walk" || fn == "Jump" || fn == "Mortal" || fn == "Flip" || fn == "RunToFlip")
-                    refAv = AssetDatabase.LoadAssetAtPath<Avatar>("Assets/Resources/Animations/Idle.fbx");
-                else if (fn == "Sprint_Loop")
-                    refAv = AssetDatabase.LoadAssetAtPath<Avatar>("Assets/Resources/Animations/Livres/Passeio_Loop.fbx");
-
-                if (refAv != null && refAv.isValid && refAv.isHuman)
-                {
-                    mi.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
-                    mi.sourceAvatar = refAv;
-                }
-                else
-                {
-                    mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-                }
+                // Estado original/importado: cada animação cria o próprio Avatar a partir do seu esqueleto
+                mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
                 mi.importAnimation = true;
                 mi.materialImportMode = ModelImporterMaterialImportMode.None;
                 mi.animationCompression = ModelImporterAnimationCompression.Optimal;
@@ -125,41 +109,6 @@ namespace CarretaJoy.EditorTools
                 c.lockRootPositionXZ = false; c.keepOriginalPositionXZ = false;
             }
             mi.clipAnimations = clips;
-        }
-
-        void OnPostprocessAnimation(GameObject root, AnimationClip clip)
-        {
-            if (!IsAnim(assetPath) || clip == null) return;
-            string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
-            if (file != "Run" && file != "Walk" && file != "Sprint_Loop" && file != "Passeio_Loop" && file != "Arthur_AndarCorrer") return;
-
-            // Remove TODA torção lateral e adução nos quadris/joelhos/tornozelos:
-            // pernas 100% retas e paralelas ao andar/correr, sem "formato de vírgula" (curva para dentro)
-            foreach (var b in AnimationUtility.GetCurveBindings(clip))
-            {
-                string n = b.propertyName;
-                // zera TODAS as curvas de Twist In-Out (torção lateral em todos segmentos)
-                if (n.EndsWith("Twist In-Out"))
-                {
-                    AnimationUtility.SetEditorCurve(clip, b, AnimationCurve.Constant(0f, clip.length, 0f));
-                }
-                // zera TODAS as curvas de In-Out (adução/abdução); abre levemente o quadril (+0.02)
-                else if (n.EndsWith("In-Out"))
-                {
-                    float v = (n.Contains("Upper Leg")) ? 0.02f : 0f;
-                    AnimationUtility.SetEditorCurve(clip, b, AnimationCurve.Constant(0f, clip.length, v));
-                }
-                // zera rotação residual dos ossos da perna (Upper/Lower Leg, Foot Rotation)
-                else if (n.EndsWith("Rotation") && (n.Contains("Leg") || n.Contains("Foot")))
-                {
-                    AnimationUtility.SetEditorCurve(clip, b, AnimationCurve.Constant(0f, clip.length, 0f));
-                }
-                // centraliza posição X/Y/Z dos pés (evita pé puxado para X=0 ou offset Y/Z)
-                else if (n.Contains("Foot Position"))
-                {
-                    AnimationUtility.SetEditorCurve(clip, b, AnimationCurve.Constant(0f, clip.length, 0f));
-                }
-            }
         }
 
         void OnPreprocessAudio()
