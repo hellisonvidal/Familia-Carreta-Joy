@@ -1,102 +1,83 @@
-# Carreta Joy 🚚🎶
+# Carreta Joy 3D (Unity) 🚚🎶
 
-Jogo 3D para Android da carreta da alegria, com os irmãos **Arthur** e **Afonso** e a turma fantasiada.
+Jogo 3D para Android feito em **Unity 6** (URP), com gráficos melhores. A versão Unity instala separada (`com.familia.carretajoy.unity`).
 
-## O que tem na versão 0.2
+## Versão atual: **v0.10.7**
 
-- **Mundo aberto**: cidade inteira em quarteirões, com ladeiras (subidas e descidas), praças, parque de parkour, lojinhas com telhado escalável, carros, quiosques, contêineres e rampas.
-- **Ande por onde quiser** com qualquer personagem: correr, pular, mortal, flip, estrela, escalar muros baixos e carros (parkour), voar nas rampas, subir pela lateral da carreta e dançar no teto.
-- **Dirija a carreta** quando quiser (botão DIRIGIR perto da cabine): acelerar, ré/freio, volante no joystick e buzina. Ao sair, o piloto automático leva a carreta de volta para o percurso.
-- **Volta pela cidade com tempo**: 5, 10 (padrão), 15 ou 20 minutos. A carreta ajusta a velocidade para completar a volta no tempo escolhido.
-  - Terminou com um **personagem**: todo mundo volta para a Praça Inicial.
-  - Terminou **dirigindo**: o jogo acaba onde a carreta estiver, mesmo sem completar a volta.
-- **Espaços de dança reservados**: cada praça (e a Praça Inicial) tem uma pista de dança colorida. Quando a carreta para, **todos os integrantes se reúnem na pista** e dançam juntos no ritmo (jogo de ritmo). No fim do jogo, a festa final é na pista da Praça Inicial.
-- **Saída com acrobacias**: a cada saída da carreta (na largada e depois de cada dança), **5 integrantes descem e acompanham a carreta pela rua** fazendo mortal, flip, estrela e pirueta.
-- **Personagens**: Arthur e Afonso com o **corpo real** dos modelos (esqueleto automático: correm, pulam, dançam com a roupa de verdade) + 8 adultos fantasiados com corpo humano, em versão genérica: Moleque do Barril, Bochechudo, Herói Vermelho, Cara Verde, Herói Teia, Capitão Escudo, Gigante Verde e Garras.
-- **Fantasias para os meninos**: os dois podem trocar a roupa por qualquer uma das 8 fantasias (no menu ou durante o jogo).
-- **Afonso** começa na pose característica (agachado, braço pra cima) e, ao mexer o joystick, levanta e sai correndo.
-- **6 carretas**: Arco-Íris (original), Furacão Dourada, Neon Azul, Rosa Choque, Verde-Amarela e Trio Elétrico.
-- **5 cidades**: São Paulo, Rio de Janeiro, Belo Horizonte, Salvador e Curitiba, de dia ou de noite, cada uma com sua música original.
-- **Imagem mais clara**: ajustes de Brilho, Contraste e Cores no menu ⚙️.
+### Principais recursos
 
-## Novidades da versão 0.5
+- **Arthur e Afonso** com modelos em alta qualidade (103k/150k triângulos), esqueleto Humanoid — qualquer animação Mixamo serve sem deformar
+- **Animações**: parado, andar, correr, dança Gangnam, pulo, mortal, flip, pirueta, parkour (rolar, deslizar, salto ninja, escalar mureta)
+- **Ponta Grossa real**: ruas, relevo e bairros de verdade (OpenStreetMap + satélite), 231 mil construções, 86 mil árvores, Catedral, Estação Saudade, Vila Hilda, Estádio Germano Krüger
+- **Turma completa** (9 personagens jogáveis): Arthur, Afonso, Chaves, Fofão, Chapolin, Máscara, Homem-Aranha, Capitão América, Hulk
+- **Carreta** com neon, luzes coloridas no ritmo, faróis à noite, paradas de festa; 4 variações (Original, Neon, Tropical, Disco)
+- **Mundo aberto**: escolha o personagem, explore a cidade, suba na carreta ou **dirija a carreta**
+- **Câmera TPS** (sobre o ombro) padrão + minimapa com a carreta e a turma
+- **Carreta segue o percurso sozinha** e a turma vai em cima dançando (ou: me seguem / parados)
+- **Seletor de personagens com fotos**; botões ANDAR, CORRER e MANOBRAS
+- **Controle de videogame** (Xbox, PlayStation e genéricos) no jogo e nos menus
+- **Atualização por dentro do jogo** (menu inicial / Ajustes): baixa e instala sem navegador
+- **5 danças** (Gangnam, Balanço, Charleston, Dança russa, Salsa): dançando, os botões de manobra trocam o estilo
+- **Combos**: dois botões seguidos viram ESTRELA, REVERSÃO, GIRO NO AR, MORTAL LATERAL, CHUTE VOADOR, BREAK, MOONWALK
+- **Gente na cidade**: pessoas passeando, conversando e dançando quando a carreta passa; gente sentada nos bancos da carreta
+- **Trânsito**: 13 tipos de carro andando pelas ruas reais na mão certa
+- **Pessoas com proporção humana** (Universal Base Characters CC0), com roupas, tons de pele e cabelos variados
+- **Sons de torcida, palmas e gritos**; 10 músicas CC0 (funk, disco, house, dance, jazz)
+- **Modo seguro** ao dirigir (~15 km/h)
+- **Pernas retas e paralelas** ao andar/correr (correção de Twist/In-Out nos joelhos/pés, FootIK desativado em Run/Walk)
+- **Desvio de paredes** de prédios com SphereCast, destravamento automático da turma
 
-- **Meninos com os corpos novos do rascunho**, já com esqueleto Mixamo. As animações do X Bot passam por *retarget* (cada osso recebe só a rotação relativa à pose T, com a direção dos ossos alinhada), por isso o corpo não deforma. O andar e o correr do Arthur e a dança do Afonso (Gangnam) tocam direto no próprio esqueleto.
-- **Dança Gangnam** nas festas e no teto da carreta, para todos os personagens.
-- **Controles de tela mais responsivos**: joystick flutuante (nasce onde o dedo toca no lado esquerdo), zona morta menor, botões que não soltam se o dedo escorregar, vibração, pulo com tolerância (antes de pousar e logo depois de sair da borda) e personagem acelerando/virando mais rápido.
-- **Menos aquecimento**: 30 quadros por segundo por padrão (60 opcional), resolução mais baixa no Médio, sombras e brilho só no Alto, resolução dinâmica quando o celular não aguenta, menu e pausa desenhando bem menos, e **modo economia automático** quando a bateria passa de 41 °C (a temperatura aparece em Ajustes).
+## Como o APK é gerado (GitHub Actions)
 
-## Novidades da versão 0.4
+O workflow `.github/workflows/unity.yml` compila no Unity 6000.3.28f1 (imagem do GameCI) e publica um **pré-lançamento** `unity-vX.Y.Z` com o APK `CarretaJoy3D-vX.Y.Z.apk`.
 
-- **Animações capturadas (Mixamo)**: parado, andar, correr, pulo, mortal, flip e tombo vindos do pacote de animações. A velocidade da animação acompanha a velocidade real do personagem (sem "escorregar" o pé). Os meninos recebem os mesmos movimentos por *retarget*.
-- **Personagens refeitos como humanoides** sobre o boneco X Bot (Mixamo), com rosto (olhos, sobrancelhas, nariz, boca, orelhas), cabelo e a fantasia pintada no corpo.
-- **Kiko** jogável (roupa de marinheiro) e **nova roupa do Bochechudo** (jardineira com camisa listrada e gravata-borboleta).
-- **Carros arredondados** e mais modelos: sedã, hatch, SUV, táxi, van, picape, fusca e ônibus.
-- **Carretas com outros designs**: Trio Elétrico Gigante, Ônibus da Alegria (dois andares) e Caminhão-Palco, além das versões recoloridas.
-- **Controle de videogame** (PlayStation/Xbox/outros, Bluetooth ou USB).
-- **Atualizador** em Ajustes: verifica a última versão no GitHub, baixa e instala o APK.
-- **Tela inicial** com Dia/Noite em destaque no rodapé e mais contraste.
+### Configure uma vez (obrigatório para o CI):
 
-### Controle
+1. Crie conta grátis em <https://id.unity.com> (sem 2FA, senão a ativação automática falha)
+2. No Unity Hub: *Preferências → Licenças → Adicionar → Obter uma licença Personal gratuita*
+3. Ache o arquivo da licença:
+   - Windows: `C:\ProgramData\Unity\Unity_lic.ulf`
+   - Mac: `/Library/Application Support/Unity/Unity_lic.ulf`
+   - Linux: `~/.local/share/unity3d/Unity/Unity_lic.ulf`
+4. No GitHub: *Settings → Secrets and variables → Actions → New repository secret*:
+   - `UNITY_LICENSE`: conteúdo inteiro do arquivo `.ulf`
+   - `UNITY_EMAIL`: e-mail da conta Unity
+   - `UNITY_PASSWORD`: senha da conta Unity
+5. Vá em *Actions → APK Unity → Run workflow*
 
-| Botão | Ação |
-|---|---|
-| Analógico esquerdo / direito | andar / girar a câmera |
-| A ✕ | pular |
-| X ▢ | mortal |
-| Y △ | flip |
-| B ○ | estrela |
-| RB R1 | correr (liga/desliga) |
-| LB L1 | subir/descer da carreta |
-| RT R2 / LT L2 | acelerar / frear (dirigindo) |
-| ▲ / ▼ | dirigir / dança combo |
-| Start / Select | pausa / personagens |
+## Abrir no seu computador
 
-No menu: ◀ ▶ troca a cidade, ▲ ▼ dia/noite, X personagem, Y carreta, A joga.
+Abra a pasta `unity` no Unity Hub com a versão **6000.3.28f1** e o módulo **Android Build Support**.
 
-## Novidades da versão 0.3
+Depois use o menu **Carreta Joy → Preparar projeto** e aperte Play, ou **Carreta Joy → Gerar APK**.
 
-- **Adultos com aparência de gente de verdade**: corpo humano contínuo (uma malha só, com esqueleto), rosto com olhos, íris, sobrancelhas, nariz, lábios e orelhas, cabelo, mãos e sapatos. A fantasia é a roupa pintada no corpo.
-- **Animações refinadas**: transição suave entre movimentos, andar diferente de correr, joelhos dobrando na aterrissagem, inclinação nas curvas, respiração, troca do peso do corpo e cabeça olhando para a câmera.
-- **Gráficos**: sombras de verdade, nuvens, mar com ondas, faixas de pedestre, toldos nas lojinhas, lixeiras e hidrantes.
-- **Cidade viva**: carros circulando nas ruas de trânsito (param e buzinam se você ficar na frente), pedestres andando nas calçadas (param para ver a carreta), pombos que voam quando alguém chega perto, bolas para chutar, chafariz no parque, fogos de artifício nas noites de festa e canhão de confete na saída da carreta.
-- **Botão CORRER**: o joystick anda; o botão liga/desliga a corrida.
-- **Combo de acrobacias**: manobras e parkour enchem o medidor COMBO. Cheio, libera a **DANÇA COMBO** em qualquer lugar: quem está perto dança junto e cada acerto vale o triplo.
-- Os personagens não ficam mais correndo e empurrando a carreta em movimento: eles reaparecem no teto.
+### Controles (desktop)
 
-## Controles
+| Tecla | Ação |
+|-------|------|
+| WASD / Setas | Andar |
+| Espaço | Pular |
+| Q | Mortal |
+| E | Flip |
+| R | Pirueta |
+| Shift | Correr |
+| F | Subir/Descer |
+| G | Dançar |
+| V | Dirigir/Sair |
+| H | Buzina |
+| C | Câmera |
+| M | Minimapa |
+| Tab | Trocar personagem |
+| N | Dia/Noite |
+| Esc | Pausa |
+| Mouse | Girar câmera / Zoom |
 
-- 🕹️ Joystick (esquerda): anda · **🏃 CORRER** liga/desliga a corrida · arraste a tela para girar a câmera
-- **💃 DANÇA COMBO**: aparece quando o medidor COMBO enche
-- **PULAR**, e no ar **MORTAL**, **FLIP**, **ESTRELA** (termine antes de cair; várias no mesmo pulo valem mais)
-- **SUBIR / DESCER**: escala a lateral da carreta / pula do teto
-- **DIRIGIR / SAIR**: assume ou larga o volante · ▲ acelera · ▼ ré/freio · 📯 buzina · 💃 FESTA quando parar numa praça
-- 🧒 (canto superior esquerdo): trocar de personagem e de fantasia
+## Próximas fases
 
-No computador (para testar): WASD/setas, Shift ou R = correr, V = dança combo, espaço, Z = mortal, X = estrela, C = flip, E = subir/descer, F = dirigir, H = buzina, Q = personagens.
+1. Mundo aberto completo: 5 cidades com subidas/descidas, carros, pessoas, parkour e dirigir a carreta
+2. Fantasias, Afonso começando agachado, combo e dança no ritmo
+3. Menu inicial, tempo da volta (5/10/15/20 min), controle de videogame, atualizador e publicação no lugar da versão atual
 
-## Instalar
+---
 
-Baixe o APK na página de **Releases** (versões) do repositório, abra no celular e permita
-"instalar apps de fontes desconhecidas". Android 7.0 ou mais novo.
-
-Para publicar uma versão nova: aumente `versionCode` e `versionName` em `app/build.gradle.kts`
-e envie para o `main`. O GitHub Actions compila e publica a versão `v<versionName>` com o APK.
-
-## Compilar
-
-```bash
-./gradlew assembleDebug   # APK em app/build/outputs/apk/debug/app-debug.apk
-```
-
-Requer JDK 17+ e Android SDK (compileSdk 35).
-
-## Como é feito
-
-- App Android nativo (Kotlin) com uma `WebView` rodando o jogo 3D em **three.js** (WebGL), tudo offline em `app/src/main/assets/www/`.
-- Os modelos do Meshy não têm esqueleto. O jogo cria um **esqueleto automático** (`js/skinned.js`) para os modelos em pé do Arthur e do Afonso (Afonso2), com os pesos da pele calculados por região do corpo.
-- Nas fantasias, os meninos usam a **cabeça real** (recortada com `tools/extrair-cabeca.mjs`) num corpo articulado com a fantasia.
-- A carreta é o modelo do Meshy; as variações recolorem a pintura e acrescentam enfeites.
-- Músicas sintetizadas em tempo real (sem arquivos de áudio).
-
-Para testar no computador: `cd app/src/main/assets/www && python3 -m http.server` e abra `http://localhost:8000`.
+**Créditos**: carros e casas Kenney (CC0), pessoas Quaternius (CC0), texturas ambientCG (CC0), sons OpenGameArt (CC0), capturas de movimento CMU (uso livre)

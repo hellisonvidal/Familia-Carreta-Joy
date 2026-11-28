@@ -17,13 +17,6 @@
 *.userprefs
 *.pidb
 
-# Gradle
-.gradle/
-build/
-app/build/
-local.properties
-*.iml
-
 # IDE
 .idea/
 *.swp
