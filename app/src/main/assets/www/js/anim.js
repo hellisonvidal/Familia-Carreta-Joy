@@ -142,7 +142,19 @@ export class Driver {
     for (const s of ['L', 'R']) {
       const Ds = D('sh' + s), De = D('el' + s), Dt = D('th' + s), Dk = D('kn' + s);
       J['sh' + s].quaternion.copy(loc(Dc, Ds)); J['el' + s].quaternion.copy(loc(Ds, De));
-      J['th' + s].quaternion.copy(loc(Dh, Dt)); J['kn' + s].quaternion.copy(loc(Dt, Dk));
+      const thQ = loc(Dh, Dt);
+      const knQ = loc(Dt, Dk);
+      // correção: perna direita (R) tende a entrar em adução (curvar para dentro) no retarget
+      if (s === 'R') {
+        const e = new THREE.Euler().setFromQuaternion(thQ, 'YXZ');
+        e.z *= 0.3; // reduz adução da coxa direita
+        thQ.setFromEuler(e);
+        const e2 = new THREE.Euler().setFromQuaternion(knQ, 'YXZ');
+        e2.z *= 0.3; // reduz rotação Z do joelho direito
+        knQ.setFromEuler(e2);
+      }
+      J['th' + s].quaternion.copy(thQ);
+      J['kn' + s].quaternion.copy(knQ);
     }
     if (setBob) setBob(this.bob);
   }

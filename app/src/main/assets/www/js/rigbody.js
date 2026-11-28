@@ -140,7 +140,14 @@ export class RigBody {
         const desired = Delta.get(m.n).clone().multiply(m.tgtT);
         const parent = m.kb.parent;
         const pw = parent && W.has(parent) ? W.get(parent) : own.worldQ(parent, _q2);
-        m.kb.quaternion.copy(pw.clone().invert().multiply(desired));
+        let q = pw.clone().invert().multiply(desired);
+        // correção: perna direita tende a curvar para dentro (adução) no retarget
+        if (m.n === 'RightUpLeg' || m.n === 'RightLeg') {
+          const e = new THREE.Euler().setFromQuaternion(q, 'YXZ');
+          e.z *= 0.3; // reduz adução da perna direita
+          q.setFromEuler(e);
+        }
+        m.kb.quaternion.copy(q);
         W.set(m.kb, desired);
       }
       own.b.Hips.position.copy(this.hipRest); own.b.Hips.position.y += (this.src.bob || 0) * this.hipScale; // pulinho do quadril, na escala do menino
