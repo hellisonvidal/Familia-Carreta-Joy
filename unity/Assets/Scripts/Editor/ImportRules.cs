@@ -86,6 +86,40 @@ namespace CarretaJoy.EditorTools
             { "RightHandPinky3", new[] { "RightHandPinky3", "rightpinky3", "R_Pinky3", "r_pinky3", "mixamorig:RightHandPinky3", "Bip01_R_Finger42", "bip01_r_finger42" } }
         };
 
+        // Overrides específicos por personagem (para corrigir bone names únicos de cada modelo Quaternius)
+        // Chave = nome do personagem (extraído do path), Valor = dict HumanoidBone -> boneNameRealNoModelo
+        static readonly Dictionary<string, Dictionary<string, string>> CharacterBoneOverrides = new Dictionary<string, Dictionary<string, string>>
+        {
+            // Arthur: corpo torto -> possível swap Left/Right ou spine errado
+            {
+                "Arthur", new Dictionary<string, string>
+                {
+                    // Se o modelo tem nomes específicos, adicione aqui. Exemplo:
+                    // { "LeftUpLeg", "L_Thigh" }, // força mapeamento correto
+                }
+            },
+            // Afonso: pés virados para trás -> provável swap LeftFoot/RightFoot ou rotação errada
+            {
+                "Afonso", new Dictionary<string, string>
+                {
+                    // Pés virados para trás geralmente = LeftFoot/RightFoot trocados
+                    // Se o modelo tem "LeftFoot" mas é o pé direito visualmente, force o swap:
+                    // { "LeftFoot", "RightFoot" }, // teste: troca os nomes
+                    // { "RightFoot", "LeftFoot" },
+                    // Ou se os nomes são invertidos no modelo:
+                    // { "LeftFoot", "L_Foot" }, { "RightFoot", "R_Foot" },
+                }
+            },
+            // Chaves, Fofão, Chapolin, Máscara, Aranha, Capitão, Hulk - adicionar conforme necessário
+            { "Chaves", new Dictionary<string, string>() },
+            { "Fofao", new Dictionary<string, string>() },
+            { "Chapolin", new Dictionary<string, string>() },
+            { "Mascara", new Dictionary<string, string>() },
+            { "Aranha", new Dictionary<string, string>() },
+            { "Capitao", new Dictionary<string, string>() },
+            { "Hulk", new Dictionary<string, string>() },
+        };
+
         // Lista ordenada de TODOS os bones Humanoid obrigatórios (para validação)
         static readonly string[] AllRequiredHumanBones = new[]
         {
@@ -243,34 +277,66 @@ namespace CarretaJoy.EditorTools
                 .Where(t => t.GetComponent<SkinnedMeshRenderer>() == null)
                 .ToDictionary(t => t.name, t => t);
 
+            // Extrai nome do personagem do path (ex: "Assets/Resources/Characters/Arthur/Arthur.fbx" -> "Arthur")
+            string characterName = ExtractCharacterName(assetPath);
+            var overrides = CharacterBoneOverrides.ContainsKey(characterName) ? CharacterBoneOverrides[characterName] : null;
+
             var humanBones = new List<HumanBone>();
             var missingBones = new List<string>();
+            var matchedBones = new Dictionary<string, string>(); // para log detalhado
 
             // Mapeia TODOS os bones Humanoid obrigatórios
             foreach (var humanName in AllRequiredHumanBones)
             {
-                if (BoneAliases.TryGetValue(humanName, out var aliases))
+                string boneName = null;
+
+                // 1. Tenta override específico do personagem (prioridade máxima)
+                if (overrides != null && overrides.TryGetValue(humanName, out var overrideName))
                 {
-                    var boneName = FindBone(allTransforms, aliases);
+                    if (allTransforms.ContainsKey(overrideName))
+                    {
+                        boneName = overrideName;
+                        matchedBones[humanName] = boneName + " (override)";
+                    }
+                }
+
+                // 2. Tenta aliases padrão
+                if (boneName == null && BoneAliases.TryGetValue(humanName, out var aliases))
+                {
+                    boneName = FindBoneStrict(allTransforms, aliases);
                     if (boneName != null)
                     {
-                        humanBones.Add(new HumanBone
-                        {
-                            humanName = humanName,
-                            boneName = boneName
-                        });
+                        matchedBones[humanName] = boneName + " (alias)";
                     }
-                    else
+                }
+
+                if (boneName != null)
+                {
+                    humanBones.Add(new HumanBone
                     {
-                        missingBones.Add(humanName);
-                    }
+                        humanName = humanName,
+                        boneName = boneName
+                    });
+                }
+                else
+                {
+                    missingBones.Add(humanName);
                 }
             }
 
             // Dedos (opcionais mas importantes)
             foreach (var kv in FingerAliases)
             {
-                var boneName = FindBone(allTransforms, kv.Value);
+                // Tenta override primeiro
+                string boneName = null;
+                if (overrides != null && overrides.TryGetValue(kv.Key, out var overrideName))
+                {
+                    if (allTransforms.ContainsKey(overrideName))
+                        boneName = overrideName;
+                }
+                if (boneName == null)
+                    boneName = FindBoneStrict(allTransforms, kv.Value);
+
                 if (boneName != null)
                 {
                     humanBones.Add(new HumanBone
@@ -278,19 +344,19 @@ namespace CarretaJoy.EditorTools
                         humanName = kv.Key,
                         boneName = boneName
                     });
+                    matchedBones[kv.Key] = boneName;
                 }
             }
 
             if (humanBones.Count == 0) return;
 
-            // Log de validação
+            // Log detalhado de TODOS os bones mapeados para debug
+            var logParts = matchedBones.Select(kv => $"{kv.Key}={kv.Value}").ToArray();
+            Debug.Log($"[ImportRules] {characterName} ({assetPath}): {humanBones.Count} bones mapeados: {string.Join(", ", logParts)}");
+
             if (missingBones.Count > 0)
             {
-                Debug.LogWarning($"[ImportRules] {assetPath}: bones Humanoid não encontrados ({missingBones.Count}): {string.Join(", ", missingBones)}");
-            }
-            else
-            {
-                Debug.Log($"[ImportRules] {assetPath}: todos {humanBones.Count} bones Humanoid mapeados com sucesso");
+                Debug.LogWarning($"[ImportRules] {characterName}: bones Humanoid NÃO encontrados ({missingBones.Count}): {string.Join(", ", missingBones)}");
             }
 
             // ESQUELETO STANDARD (proporções humanas ideais, não do modelo)
@@ -308,6 +374,45 @@ namespace CarretaJoy.EditorTools
             };
 
             mi.humanDescription = hd;
+        }
+
+        // Extrai nome do personagem do path do asset
+        // Ex: "Assets/Resources/Characters/Arthur/Arthur.fbx" -> "Arthur"
+        static string ExtractCharacterName(string path)
+        {
+            // Procura por "/Resources/Characters/" ou "/Resources/People/"
+            int idx = path.IndexOf("/Resources/Characters/");
+            if (idx < 0) idx = path.IndexOf("/Resources/People/");
+            if (idx < 0) return "Unknown";
+
+            // Pula até depois de "/Characters/" ou "/People/"
+            int start = idx + "/Resources/Characters/".Length;
+            if (path.IndexOf("/Resources/People/") >= 0)
+                start = idx + "/Resources/People/".Length;
+
+            // Pega o próximo segmento (nome da pasta do personagem)
+            int end = path.IndexOf('/', start);
+            if (end < 0) end = path.Length;
+            return path.Substring(start, end - start);
+        }
+
+        // Busca ESTrita de bone - SEM match parcial (evita swap Left/Right por conter "Foot")
+        static string FindBoneStrict(Dictionary<string, Transform> allBones, string[] aliases)
+        {
+            // 1. Match exato (case-sensitive) - prioridade máxima
+            foreach (var alias in aliases)
+            {
+                if (allBones.ContainsKey(alias)) return alias;
+            }
+            // 2. Match case-insensitive
+            foreach (var alias in aliases)
+            {
+                var match = allBones.Keys.FirstOrDefault(k => k.Equals(alias, System.StringComparison.OrdinalIgnoreCase));
+                if (match != null) return match;
+            }
+            // 3. REMOVIDO: Match parcial (contém) - CAUSA SWAP Left/Right!
+            // Ex: procurando "RightFoot", achava "LeftFoot" porque contém "Foot"
+            return null;
         }
 
         // Constrói esqueleto HUMANOIDE STANDARD (proporções ideais)
@@ -420,28 +525,6 @@ namespace CarretaJoy.EditorTools
             }
 
             return skeletonList.ToArray();
-        }
-
-        static string FindBone(Dictionary<string, Transform> allBones, string[] aliases)
-        {
-            // 1. Match exato (case-sensitive)
-            foreach (var alias in aliases)
-            {
-                if (allBones.ContainsKey(alias)) return alias;
-            }
-            // 2. Match case-insensitive
-            foreach (var alias in aliases)
-            {
-                var match = allBones.Keys.FirstOrDefault(k => k.Equals(alias, System.StringComparison.OrdinalIgnoreCase));
-                if (match != null) return match;
-            }
-            // 3. Match parcial (contém) - último recurso
-            foreach (var alias in aliases)
-            {
-                var match = allBones.Keys.FirstOrDefault(k => k.IndexOf(alias, System.StringComparison.OrdinalIgnoreCase) >= 0);
-                if (match != null) return match;
-            }
-            return null;
         }
     }
 }
