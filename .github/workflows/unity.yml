@@ -50,6 +50,13 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      - name: Gerar keystore de debug (mesmo do app antigo p/ atualização in-place)
+        if: matrix.target == 'Android'
+        run: |
+          mkdir -p keystore
+          keytool -genkeypair -v -keystore keystore/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" -noprompt
+          echo "Keystore gerado em keystore/debug.keystore"
+
       - uses: actions/cache@v4
         with:
           path: unity/Library

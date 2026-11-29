@@ -119,7 +119,7 @@ namespace CarretaJoy.EditorTools
             foreach (HumanBodyBones hb in System.Enum.GetValues(typeof(HumanBodyBones)))
             {
                 if (hb == HumanBodyBones.LastBone) continue;
-                string muscleName = HumanTrait.BoneName(hb);
+                string muscleName = HumanTrait.BoneName[(int)hb];
                 if (string.IsNullOrEmpty(muscleName)) continue;
 
                 var bone = animator.GetBoneTransform(hb);

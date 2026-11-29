@@ -252,8 +252,7 @@ namespace CarretaJoy.EditorTools
                     humanBones.Add(new HumanBone
                     {
                         humanName = kv.Key,
-                        boneName = boneName,
-                        limitUseDefaultValues = true
+                        boneName = boneName
                     });
                 }
             }
@@ -267,8 +266,7 @@ namespace CarretaJoy.EditorTools
                     humanBones.Add(new HumanBone
                     {
                         humanName = kv.Key,
-                        boneName = boneName,
-                        limitUseDefaultValues = true
+                        boneName = boneName
                     });
                 }
             }
@@ -286,7 +284,7 @@ namespace CarretaJoy.EditorTools
 
             // Tenta achar root (Hips) para posicionar corretamente
             var hipsBone = humanBones.FirstOrDefault(b => b.humanName == "Hips");
-            if (hipsBone != null && allBones.TryGetValue(hipsBone.boneName, out var hipsT))
+            if (!string.IsNullOrEmpty(hipsBone.humanName) && allBones.TryGetValue(hipsBone.boneName, out var hipsT))
             {
                 hd.skeleton = new[] { new SkeletonBone
                 {
