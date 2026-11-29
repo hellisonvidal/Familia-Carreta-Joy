@@ -237,16 +237,16 @@ namespace CarretaJoy.EditorTools
             var go = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
             if (go == null) return;
 
-            var allBones = go.GetComponentsInChildren<Transform>()
+            var allTransforms = go.GetComponentsInChildren<Transform>()
                 .Where(t => t.GetComponent<SkinnedMeshRenderer>() == null)
                 .ToDictionary(t => t.name, t => t);
 
             var humanBones = new List<HumanBone>();
 
-            // Bones principais
+            // Bones principais - mapeia nomes Humanoid para nomes do modelo
             foreach (var kv in BoneAliases)
             {
-                var boneName = FindBone(allBones, kv.Value);
+                var boneName = FindBone(allTransforms, kv.Value);
                 if (boneName != null)
                 {
                     humanBones.Add(new HumanBone
@@ -260,7 +260,7 @@ namespace CarretaJoy.EditorTools
             // Dedos (opcional)
             foreach (var kv in FingerAliases)
             {
-                var boneName = FindBone(allBones, kv.Value);
+                var boneName = FindBone(allTransforms, kv.Value);
                 if (boneName != null)
                 {
                     humanBones.Add(new HumanBone
@@ -273,29 +273,79 @@ namespace CarretaJoy.EditorTools
 
             if (humanBones.Count == 0) return;
 
+            // Constrói skeleton completo com hierarchy correta para proporções adequadas
+            var skeletonBones = BuildSkeletonHierarchy(humanBones, allTransforms);
+
             var hd = new HumanDescription
             {
                 human = humanBones.ToArray(),
+                skeleton = skeletonBones,
                 armStretch = 0.05f,
                 legStretch = 0.05f,
                 feetSpacing = 0.08f,
                 hasTranslationDoF = false
             };
 
-            // Tenta achar root (Hips) para posicionar corretamente
-            var hipsBone = humanBones.FirstOrDefault(b => b.humanName == "Hips");
-            if (!string.IsNullOrEmpty(hipsBone.humanName) && allBones.TryGetValue(hipsBone.boneName, out var hipsT))
+            mi.humanDescription = hd;
+        }
+
+        // Constrói hierarchy completa de SkeletonBone para preservar proporções corporais
+        SkeletonBone[] BuildSkeletonHierarchy(List<HumanBone> humanBones, Dictionary<string, Transform> allTransforms)
+        {
+            var skeletonList = new List<SkeletonBone>();
+            var processed = new HashSet<string>();
+
+            // Mapeia humanName -> boneName para lookup rápido
+            var humanToBone = humanBones.ToDictionary(b => b.humanName, b => b.boneName);
+
+            // Ordem de processamento: raiz primeiro, depois filhos (top-down)
+            var boneOrder = new[]
             {
-                hd.skeleton = new[] { new SkeletonBone
+                "Hips",
+                "Spine", "Spine1", "Spine2", "Neck", "Head",
+                "LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand",
+                "RightShoulder", "RightArm", "RightForeArm", "RightHand",
+                "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToes",
+                "RightUpLeg", "RightLeg", "RightFoot", "RightToes"
+            };
+
+            foreach (var humanName in boneOrder)
+            {
+                if (!humanToBone.TryGetValue(humanName, out var boneName)) continue;
+                if (!allTransforms.TryGetValue(boneName, out var t)) continue;
+                if (processed.Contains(boneName)) continue;
+
+                var sb = new SkeletonBone
                 {
-                    name = hipsBone.boneName,
-                    position = hipsT.localPosition,
-                    rotation = hipsT.localRotation,
-                    scale = hipsT.localScale
-                }};
+                    name = boneName,
+                    position = t.localPosition,
+                    rotation = t.localRotation,
+                    scale = t.localScale
+                };
+                skeletonList.Add(sb);
+                processed.Add(boneName);
             }
 
-            mi.humanDescription = hd;
+            // Adiciona dedos se mapeados
+            foreach (var hb in humanBones)
+            {
+                if (hb.humanName.StartsWith("LeftHand") || hb.humanName.StartsWith("RightHand"))
+                {
+                    if (!processed.Contains(hb.boneName) && allTransforms.TryGetValue(hb.boneName, out var t))
+                    {
+                        skeletonList.Add(new SkeletonBone
+                        {
+                            name = hb.boneName,
+                            position = t.localPosition,
+                            rotation = t.localRotation,
+                            scale = t.localScale
+                        });
+                        processed.Add(hb.boneName);
+                    }
+                }
+            }
+
+            return skeletonList.ToArray();
         }
 
         static string FindBone(Dictionary<string, Transform> allBones, string[] aliases)
