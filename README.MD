@@ -1,8 +1,8 @@
 # Carreta Joy 3D (Unity) 🚚🎶
 
-Jogo 3D para Android feito em **Unity 6** (URP), com gráficos melhores. A versão Unity instala separada (`com.familia.carretajoy.unity`).
+Jogo 3D para Android feito em **Unity 6** (URP), com gráficos melhores. Package name unificado: `com.familia.carretajoy` (permite atualização in-place do app antigo).
 
-## Versão atual: **v0.10.7**
+## Versão atual: **v0.10.14**
 
 ### Principais recursos
 
@@ -26,10 +26,25 @@ Jogo 3D para Android feito em **Unity 6** (URP), com gráficos melhores. A vers�
 - **Modo seguro** ao dirigir (~15 km/h)
 - **Pernas retas e paralelas** ao andar/correr (correção de Twist/In-Out nos joelhos/pés, FootIK desativado em Run/Walk)
 - **Desvio de paredes** de prédios com SphereCast, destravamento automático da turma
+- **Avatar Humanoid unificado** (v0.10.14): referência única via CopyFromOther → retargeting Mixamo consistente em todos 9 personagens
+- **Esqueletos corrigidos** (v0.10.13+): hierarchy completa com position/rotation/scale → proporções corporais fiéis, fim do "andar rebolando"
+
+### Histórico recente
+
+| Versão | Mudanças principais |
+|--------|---------------------|
+| **0.10.14** | Avatar de referência único (CopyFromOther) para 9 personagens; aliases Mixamo/Quaternius expandidos; match parcial |
+| **0.10.13** | Skeleton hierarchy completa (Hips→Spine→Head, ombros→braços, pernas→dedos); proporções corporais corretas |
+| **0.10.12** | SetupHumanDescription automático por bone name; keystore debug padrão no CI |
+| **0.10.11** | Correção pernas tortas (Twist/In-Out zerados), package name unificado, limpeza tags antigas |
+| **0.10.10** | Expansão correção pernas (todas curvas), versão sincronizada |
+| **0.10.9**  | Package name fix para `com.familia.carretajoy` (atualização in-place) |
 
 ## Como o APK é gerado (GitHub Actions)
 
-O workflow `.github/workflows/unity.yml` compila no Unity 6000.3.28f1 (imagem do GameCI) e publica um **pré-lançamento** `unity-vX.Y.Z` com o APK `CarretaJoy3D-vX.Y.Z.apk`.
+O workflow `.github/workflows/unity.yml` compila no Unity 6000.3.28f1 (imagem do GameCI) e publica um **pré-lançamento** `unity-vX.Y.Z` com:
+- `CarretaJoy3D-vX.Y.Z.apk` (Android)
+- `CarretaJoy3D-Setup-vX.Y.Z.exe` (Windows NSIS)
 
 ### Configure uma vez (obrigatório para o CI):
 
@@ -50,6 +65,13 @@ O workflow `.github/workflows/unity.yml` compila no Unity 6000.3.28f1 (imagem do
 Abra a pasta `unity` no Unity Hub com a versão **6000.3.28f1** e o módulo **Android Build Support**.
 
 Depois use o menu **Carreta Joy → Preparar projeto** e aperte Play, ou **Carreta Joy → Gerar APK**.
+
+### Validação de avatares Humanoid (editor)
+
+```
+Carreta Joy → Validar Avatares Humanoid
+```
+Gera `Assets/ValidateHumanoidReport.txt` com: bones faltando, roll de pernas, T-pose pés nivelados, escala, bones não mapeados.
 
 ### Controles (desktop)
 
