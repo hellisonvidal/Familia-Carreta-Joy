@@ -23,9 +23,6 @@ namespace CarretaJoy.EditorTools
             "Conversa_Loop", "Agachado_Loop", "Sentado_Loop", "Moonwalk"
         };
 
-        // Avatar de referência Humanoid padrão (criado programaticamente com esqueleto standard)
-        static HumanDescription standardHumanDescription = null;
-
         // Mapeamento EXAUSTIVO de nomes de bones (Humanoid -> todas variações conhecidas)
         // Ordem: Humanoid padrão, Quaternius, Mixamo (mixamorig:), Unity, Blender, genéricas
         static readonly Dictionary<string, string[]> BoneAliases = new Dictionary<string, string[]>
