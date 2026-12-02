@@ -88,35 +88,53 @@ namespace CarretaJoy.EditorTools
 
         // Overrides específicos por personagem (para corrigir bone names únicos de cada modelo Quaternius)
         // Chave = nome do personagem (extraído do path), Valor = dict HumanoidBone -> boneNameRealNoModelo
+        // DIAGNÓSTICO: rode "Carreta Joy > Diagnosticar Bones Personagens" para ver nomes reais de cada FBX
         static readonly Dictionary<string, Dictionary<string, string>> CharacterBoneOverrides = new Dictionary<string, Dictionary<string, string>>
         {
-            // Arthur: corpo torto -> possível swap Left/Right ou spine errado
+            // Arthur: corpo torto -> provável problema no spine (Chest/UpperChest) ou ombros
+            // Quaternius costuma usar: Spine, Spine1, Spine2, Chest, UpperChest, Neck
             {
                 "Arthur", new Dictionary<string, string>
                 {
-                    // Se o modelo tem nomes específicos, adicione aqui. Exemplo:
-                    // { "LeftUpLeg", "L_Thigh" }, // força mapeamento correto
+                    // Spine chain - Quaternius às vezes usa "Chest" em vez de "Spine1"
+                    // { "Spine1", "Chest" },
+                    // { "Spine2", "UpperChest" },
+                    // Ombros - Quaternius usa "L_Clavicle"/"R_Clavicle"
+                    // { "LeftShoulder", "L_Clavicle" },
+                    // { "RightShoulder", "R_Clavicle" },
                 }
             },
-            // Afonso: pés virados para trás -> provável swap LeftFoot/RightFoot ou rotação errada
+            // Afonso: pés virados para trás -> QUASE CERTO: LeftFoot/RightFoot trocados no modelo
+            // Quaternius Universal Base usa: L_Foot/R_Foot OU LeftFoot/RightFoot
+            // Se visualmente o pé "LeftFoot" está no lado direito, force o swap:
             {
                 "Afonso", new Dictionary<string, string>
                 {
-                    // Pés virados para trás geralmente = LeftFoot/RightFoot trocados
-                    // Se o modelo tem "LeftFoot" mas é o pé direito visualmente, force o swap:
-                    // { "LeftFoot", "RightFoot" }, // teste: troca os nomes
+                    // SWAP DOS PÉS - força mapeamento correto se modelo tem nomes invertidos
+                    { "LeftFoot", "R_Foot" },   // "LeftFoot" Humanoid -> bone "R_Foot" do modelo
+                    { "RightFoot", "L_Foot" },  // "RightFoot" Humanoid -> bone "L_Foot" do modelo
+                    { "LeftToes", "R_Toes" },   // dedos acompanham
+                    { "RightToes", "L_Toes" },
+                    // Se o modelo usa LeftFoot/RightFoot (nomes completos) mas invertidos:
+                    // { "LeftFoot", "RightFoot" },
                     // { "RightFoot", "LeftFoot" },
-                    // Ou se os nomes são invertidos no modelo:
-                    // { "LeftFoot", "L_Foot" }, { "RightFoot", "R_Foot" },
+                    // { "LeftToes", "RightToes" },
+                    // { "RightToes", "LeftToes" },
                 }
             },
-            // Chaves, Fofão, Chapolin, Máscara, Aranha, Capitão, Hulk - adicionar conforme necessário
+            // Chaves - Quaternius padrão (provavelmente OK sem overrides)
             { "Chaves", new Dictionary<string, string>() },
+            // Fofão - pode ter proporções diferentes (mais largo)
             { "Fofao", new Dictionary<string, string>() },
+            // Chapolin - padrão
             { "Chapolin", new Dictionary<string, string>() },
+            // Máscara - padrão
             { "Mascara", new Dictionary<string, string>() },
+            // Aranha (Homem-Aranha) - padrão
             { "Aranha", new Dictionary<string, string>() },
+            // Capitão (Capitão América) - padrão
             { "Capitao", new Dictionary<string, string>() },
+            // Hulk - pode ter escala diferente, mas bones mesmo padrão
             { "Hulk", new Dictionary<string, string>() },
         };
 

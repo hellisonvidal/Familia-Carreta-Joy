@@ -18,14 +18,17 @@ namespace CarretaJoy.EditorTools
     /// </summary>
     public static class Builder
     {
-        public const string VERSION = "0.10.16";
-        public const int VERSION_CODE = 27;
+        public const string VERSION = "0.10.17";
+        public const int VERSION_CODE = 28;
         const string SCENE = "Assets/Scenes/Main.unity";
 
         [MenuItem("Carreta Joy/Preparar projeto")]
         public static void Setup()
         {
             Log("Preparando projeto " + VERSION);
+            // Diagnóstico de bones no CI (loga todos bones de cada personagem)
+            DiagnoseCharacterBones.LogDiagnosisToConsole();
+
             Directory.CreateDirectory("Assets/Settings");
             Directory.CreateDirectory("Assets/Scenes");
             Directory.CreateDirectory("Assets/Resources/Materials");
