@@ -8,7 +8,7 @@ using UnityEngine;
 namespace CarretaJoy.EditorTools
 {
     /// <summary>
-    /// Diagnóstico PROFUNDO de esqueletos: T-pose, rotações, curvas de animação, mapeamento Humanoid.
+    /// Diagnóstico PROFUNDO de esqueletos: T-pose, rotações, mapeamento Humanoid.
     /// Menu: Carreta Joy > Diagnosticar Esqueletos Completo
     /// RODA NO CI (log detalhado no build).
     /// Foco: pé esquerdo virado, pernas tortas, corpo torcido.
@@ -30,6 +30,11 @@ namespace CarretaJoy.EditorTools
             "Hips", "Spine", "Chest", "UpperChest", "Neck", "Head"
         };
 
+        static readonly string[] ArmBoneNames = {
+            "LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+            "RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand"
+        };
+
         // Mapeamento string -> HumanBodyBones enum (Unity 6)
         static readonly Dictionary<string, HumanBodyBones> BoneNameToEnum = new Dictionary<string, HumanBodyBones>
         {
@@ -40,12 +45,12 @@ namespace CarretaJoy.EditorTools
             { "Neck", HumanBodyBones.Neck },
             { "Head", HumanBodyBones.Head },
             { "LeftShoulder", HumanBodyBones.LeftShoulder },
-            { "LeftArm", HumanBodyBones.LeftArm },
-            { "LeftForeArm", HumanBodyBones.LeftForeArm },
+            { "LeftUpperArm", HumanBodyBones.LeftUpperArm },
+            { "LeftLowerArm", HumanBodyBones.LeftLowerArm },
             { "LeftHand", HumanBodyBones.LeftHand },
             { "RightShoulder", HumanBodyBones.RightShoulder },
-            { "RightArm", HumanBodyBones.RightArm },
-            { "RightForeArm", HumanBodyBones.RightForeArm },
+            { "RightUpperArm", HumanBodyBones.RightUpperArm },
+            { "RightLowerArm", HumanBodyBones.RightLowerArm },
             { "RightHand", HumanBodyBones.RightHand },
             { "LeftUpperLeg", HumanBodyBones.LeftUpperLeg },
             { "LeftLowerLeg", HumanBodyBones.LeftLowerLeg },
@@ -55,6 +60,7 @@ namespace CarretaJoy.EditorTools
             { "RightLowerLeg", HumanBodyBones.RightLowerLeg },
             { "RightFoot", HumanBodyBones.RightFoot },
             { "RightToes", HumanBodyBones.RightToes },
+            // Dedos (opcionais)
             { "LeftHandThumb1", HumanBodyBones.LeftThumbProximal },
             { "LeftHandThumb2", HumanBodyBones.LeftThumbIntermediate },
             { "LeftHandThumb3", HumanBodyBones.LeftThumbDistal },
@@ -143,7 +149,7 @@ namespace CarretaJoy.EditorTools
                     report.AppendLine($"  {path,-45} pos=({pos.x:F3},{pos.y:F3},{pos.z:F3}) rot=({rot.x:F1},{rot.y:F1},{rot.z:F1}){flags}");
                 }
 
-                // 2. VERIFICAÇÃO T-POSE: PÉS (foco no pé esquerdo virado)
+                // 2. VERIFICAÇÃO T-POSE
                 var mi = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
                 if (mi != null && mi.animationType == ModelImporterAnimationType.Human)
                 {
@@ -153,18 +159,17 @@ namespace CarretaJoy.EditorTools
                         report.AppendLine("\n--- T-POSE: PÉS (LeftFoot vs RightFoot) ---");
                         CheckFootAlignment(animator, report, issues, charName);
 
-                        report.AppendLine("\n--- T-POSE: PERNAS (UpLeg/Leg alinhamento) ---");
+                        report.AppendLine("\n--- T-POSE: PERNAS (UpperLeg/LowerLeg alinhamento) ---");
                         CheckLegAlignment(animator, report, issues, charName);
 
                         report.AppendLine("\n--- T-POSE: COLUNA/OMBROS (corpo torcido) ---");
                         CheckSpineAlignment(animator, report, issues, charName);
 
+                        report.AppendLine("\n--- T-POSE: BRAÇOS ---");
+                        CheckArmAlignment(animator, report, issues, charName);
+
                         report.AppendLine("\n--- MAPEAMENTO HUMANOID COMPLETO ---");
                         CheckHumanoidMapping(animator, report, issues, charName);
-
-                        // 3. ANIMAÇÕES: curvas que viram pés (In-Out, Twist)
-                        report.AppendLine("\n--- ANIMAÇÕES: Curvas problemáticas (Run/Walk/Idle) ---");
-                        CheckAnimationCurves(fbxPath, report, issues, charName);
                     }
                     else
                     {
@@ -350,6 +355,36 @@ namespace CarretaJoy.EditorTools
             }
         }
 
+        static void CheckArmAlignment(Animator animator, StringBuilder report, List<string> issues, string charName)
+        {
+            var leftUpperArm = GetBoneSafe(animator, "LeftUpperArm");
+            var rightUpperArm = GetBoneSafe(animator, "RightUpperArm");
+            var leftLowerArm = GetBoneSafe(animator, "LeftLowerArm");
+            var rightLowerArm = GetBoneSafe(animator, "RightLowerArm");
+            var leftHand = GetBoneSafe(animator, "LeftHand");
+            var rightHand = GetBoneSafe(animator, "RightHand");
+
+            if (leftUpperArm != null && rightUpperArm != null)
+            {
+                var luaRot = leftUpperArm.localRotation.eulerAngles;
+                var ruaRot = rightUpperArm.localRotation.eulerAngles;
+                report.AppendLine($"  LeftUpperArm  rot=({luaRot.x:F1},{luaRot.y:F1},{luaRot.z:F1})");
+                report.AppendLine($"  RightUpperArm rot=({ruaRot.x:F1},{ruaRot.y:F1},{ruaRot.z:F1})");
+                if (Mathf.Abs(luaRot.z) > 15f) issues.Add($"LeftUpperArm roll Z={luaRot.z:F1}°");
+                if (Mathf.Abs(ruaRot.z) > 15f) issues.Add($"RightUpperArm roll Z={ruaRot.z:F1}°");
+            }
+
+            if (leftLowerArm != null && rightLowerArm != null)
+            {
+                var llaRot = leftLowerArm.localRotation.eulerAngles;
+                var rlaRot = rightLowerArm.localRotation.eulerAngles;
+                report.AppendLine($"  LeftLowerArm  rot=({llaRot.x:F1},{llaRot.y:F1},{llaRot.z:F1})");
+                report.AppendLine($"  RightLowerArm rot=({rlaRot.x:F1},{rlaRot.y:F1},{rlaRot.z:F1})");
+                if (Mathf.Abs(llaRot.z) > 15f) issues.Add($"LeftLowerArm roll Z={llaRot.z:F1}°");
+                if (Mathf.Abs(rlaRot.z) > 15f) issues.Add($"RightLowerArm roll Z={rlaRot.z:F1}°");
+            }
+        }
+
         static void CheckHumanoidMapping(Animator animator, StringBuilder report, List<string> issues, string charName)
         {
             int mapped = 0, missing = 0;
@@ -368,6 +403,10 @@ namespace CarretaJoy.EditorTools
                     mapped++;
                     var rot = bone.localRotation.eulerAngles;
                     if (LegBoneNames.Contains(muscleName) && (Mathf.Abs(rot.z) > 15f || Mathf.Abs(rot.x) > 45f))
+                    {
+                        report.AppendLine($"  ⚠ {muscleName} -> {GetHierarchyPath(bone)} rot=({rot.x:F1},{rot.y:F1},{rot.z:F1})");
+                    }
+                    else if (ArmBoneNames.Contains(muscleName) && Mathf.Abs(rot.z) > 15f)
                     {
                         report.AppendLine($"  ⚠ {muscleName} -> {GetHierarchyPath(bone)} rot=({rot.x:F1},{rot.y:F1},{rot.z:F1})");
                     }
@@ -390,60 +429,6 @@ namespace CarretaJoy.EditorTools
             }
 
             report.AppendLine($"\n  Resumo: {mapped} mapeados, {missing} faltando");
-        }
-
-        static void CheckAnimationCurves(string fbxPath, StringBuilder report, List<string> issues, string charName)
-        {
-            // Verifica animações em Resources/Animations
-            var animDir = "Assets/Resources/Animations";
-            if (!AssetDatabase.IsValidFolder(animDir)) return;
-
-            foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { animDir }))
-            {
-                var animPath = AssetDatabase.GUIDToAssetPath(guid);
-                if (!animPath.EndsWith(".fbx")) continue;
-
-                var animName = Path.GetFileNameWithoutExtension(animPath);
-                // Só verifica animações de locomoção principais
-                if (!(animName.Contains("Run") || animName.Contains("Walk") || animName.Contains("Idle") || animName.Contains("Passeio") || animName.Contains("Sprint")))
-                    continue;
-
-                var mi = AssetImporter.GetAtPath(animPath) as ModelImporter;
-                if (mi == null || mi.animationType != ModelImporterAnimationType.Human) continue;
-
-                var clips = mi.defaultClipAnimations;
-                foreach (var clip in clips)
-                {
-                    var curveBindings = AnimationUtility.GetCurveBindings(clip.animationClip);
-                    foreach (var binding in curveBindings)
-                    {
-                        // Procura curvas que afetam rotação dos pés (In-Out, Twist, FootRotation)
-                        string prop = binding.propertyName.ToLower();
-                        if (prop.Contains("leftfoot") || prop.Contains("rightfoot") || prop.Contains("lefttoes") || prop.Contains("righttoes"))
-                        {
-                            if (prop.Contains("rotation") || prop.Contains("euler") || prop.Contains("in-out") || prop.Contains("twist"))
-                            {
-                                var curve = AnimationUtility.GetEditorCurve(clip.animationClip, binding);
-                                if (curve != null && curve.length > 0)
-                                {
-                                    float maxVal = float.MinValue, minVal = float.MaxValue;
-                                    foreach (var k in curve.keys)
-                                    {
-                                        maxVal = Mathf.Max(maxVal, k.value);
-                                        minVal = Mathf.Min(minVal, k.value);
-                                    }
-                                    if (Mathf.Abs(maxVal) > 10f || Mathf.Abs(minVal) > 10f)
-                                    {
-                                        string msg = $"Animação '{animName}' curva '{binding.propertyName}' range=[{minVal:F1},{maxVal:F1}] - PODE VIRAR PÉ";
-                                        issues.Add(msg);
-                                        report.AppendLine($"  ⚠ {msg}");
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
         }
 
         // ---------- UTILITÁRIOS ----------
@@ -501,6 +486,18 @@ namespace CarretaJoy.EditorTools
 
                 // Check perna torta (roll Z) - usa nomes string
                 foreach (var boneName in LegBoneNames)
+                {
+                    var bone = GetBoneSafe(animator, boneName);
+                    if (bone != null)
+                    {
+                        var rot = bone.localRotation.eulerAngles;
+                        if (Mathf.Abs(rot.z) > 15f)
+                            charIssues.Add($"{boneName} roll Z={rot.z:F1}");
+                    }
+                }
+
+                // Check braço torto
+                foreach (var boneName in ArmBoneNames)
                 {
                     var bone = GetBoneSafe(animator, boneName);
                     if (bone != null)

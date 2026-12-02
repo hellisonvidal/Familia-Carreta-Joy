@@ -18,8 +18,8 @@ namespace CarretaJoy.EditorTools
     /// </summary>
     public static class Builder
     {
-        public const string VERSION = "0.10.19";
-        public const int VERSION_CODE = 30;
+        public const string VERSION = "0.10.20";
+        public const int VERSION_CODE = 31;
         const string SCENE = "Assets/Scenes/Main.unity";
 
         [MenuItem("Carreta Joy/Preparar projeto")]
