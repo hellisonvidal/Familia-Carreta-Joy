@@ -12,6 +12,7 @@ namespace CarretaJoy.EditorTools
     /// Menu: Carreta Joy > Diagnosticar Esqueletos Completo
     /// RODA NO CI (log detalhado no build).
     /// Foco: pé esquerdo virado, pernas tortas, corpo torcido.
+    /// Compatível com Unity 6 (6000.3.28f1).
     /// </summary>
     public static class DiagnoseCharacterBones
     {
@@ -19,18 +20,71 @@ namespace CarretaJoy.EditorTools
             "Arthur", "Afonso", "Chaves", "Fofao", "Chapolin", "Mascara", "Aranha", "Capitao", "Hulk"
         };
 
-        static readonly string[] LegBones = {
-            "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToes",
-            "RightUpLeg", "RightLeg", "RightFoot", "RightToes"
+        // Nomes Humanoid padrão (strings) - compatíveis com qualquer versão Unity
+        static readonly string[] LegBoneNames = {
+            "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "LeftToes",
+            "RightUpperLeg", "RightLowerLeg", "RightFoot", "RightToes"
         };
 
-        static readonly string[] SpineBones = {
-            "Hips", "Spine", "Spine1", "Spine2", "Neck", "Head"
+        static readonly string[] SpineBoneNames = {
+            "Hips", "Spine", "Chest", "UpperChest", "Neck", "Head"
         };
 
-        static readonly string[] ArmBones = {
-            "LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand",
-            "RightShoulder", "RightArm", "RightForeArm", "RightHand"
+        // Mapeamento string -> HumanBodyBones enum (Unity 6)
+        static readonly Dictionary<string, HumanBodyBones> BoneNameToEnum = new Dictionary<string, HumanBodyBones>
+        {
+            { "Hips", HumanBodyBones.Hips },
+            { "Spine", HumanBodyBones.Spine },
+            { "Chest", HumanBodyBones.Chest },
+            { "UpperChest", HumanBodyBones.UpperChest },
+            { "Neck", HumanBodyBones.Neck },
+            { "Head", HumanBodyBones.Head },
+            { "LeftShoulder", HumanBodyBones.LeftShoulder },
+            { "LeftArm", HumanBodyBones.LeftArm },
+            { "LeftForeArm", HumanBodyBones.LeftForeArm },
+            { "LeftHand", HumanBodyBones.LeftHand },
+            { "RightShoulder", HumanBodyBones.RightShoulder },
+            { "RightArm", HumanBodyBones.RightArm },
+            { "RightForeArm", HumanBodyBones.RightForeArm },
+            { "RightHand", HumanBodyBones.RightHand },
+            { "LeftUpperLeg", HumanBodyBones.LeftUpperLeg },
+            { "LeftLowerLeg", HumanBodyBones.LeftLowerLeg },
+            { "LeftFoot", HumanBodyBones.LeftFoot },
+            { "LeftToes", HumanBodyBones.LeftToes },
+            { "RightUpperLeg", HumanBodyBones.RightUpperLeg },
+            { "RightLowerLeg", HumanBodyBones.RightLowerLeg },
+            { "RightFoot", HumanBodyBones.RightFoot },
+            { "RightToes", HumanBodyBones.RightToes },
+            { "LeftHandThumb1", HumanBodyBones.LeftThumbProximal },
+            { "LeftHandThumb2", HumanBodyBones.LeftThumbIntermediate },
+            { "LeftHandThumb3", HumanBodyBones.LeftThumbDistal },
+            { "LeftHandIndex1", HumanBodyBones.LeftIndexProximal },
+            { "LeftHandIndex2", HumanBodyBones.LeftIndexIntermediate },
+            { "LeftHandIndex3", HumanBodyBones.LeftIndexDistal },
+            { "LeftHandMiddle1", HumanBodyBones.LeftMiddleProximal },
+            { "LeftHandMiddle2", HumanBodyBones.LeftMiddleIntermediate },
+            { "LeftHandMiddle3", HumanBodyBones.LeftMiddleDistal },
+            { "LeftHandRing1", HumanBodyBones.LeftRingProximal },
+            { "LeftHandRing2", HumanBodyBones.LeftRingIntermediate },
+            { "LeftHandRing3", HumanBodyBones.LeftRingDistal },
+            { "LeftHandPinky1", HumanBodyBones.LeftLittleProximal },
+            { "LeftHandPinky2", HumanBodyBones.LeftLittleIntermediate },
+            { "LeftHandPinky3", HumanBodyBones.LeftLittleDistal },
+            { "RightHandThumb1", HumanBodyBones.RightThumbProximal },
+            { "RightHandThumb2", HumanBodyBones.RightThumbIntermediate },
+            { "RightHandThumb3", HumanBodyBones.RightThumbDistal },
+            { "RightHandIndex1", HumanBodyBones.RightIndexProximal },
+            { "RightHandIndex2", HumanBodyBones.RightIndexIntermediate },
+            { "RightHandIndex3", HumanBodyBones.RightIndexDistal },
+            { "RightHandMiddle1", HumanBodyBones.RightMiddleProximal },
+            { "RightHandMiddle2", HumanBodyBones.RightMiddleIntermediate },
+            { "RightHandMiddle3", HumanBodyBones.RightMiddleDistal },
+            { "RightHandRing1", HumanBodyBones.RightRingProximal },
+            { "RightHandRing2", HumanBodyBones.RightRingIntermediate },
+            { "RightHandRing3", HumanBodyBones.RightRingDistal },
+            { "RightHandPinky1", HumanBodyBones.RightLittleProximal },
+            { "RightHandPinky2", HumanBodyBones.RightLittleIntermediate },
+            { "RightHandPinky3", HumanBodyBones.RightLittleDistal },
         };
 
         [MenuItem("Carreta Joy/Diagnosticar Esqueletos Completo")]
@@ -146,12 +200,12 @@ namespace CarretaJoy.EditorTools
 
         static void CheckFootAlignment(Animator animator, StringBuilder report, List<string> issues, string charName)
         {
-            var leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
-            var rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
-            var leftToes = animator.GetBoneTransform(HumanBodyBones.LeftToes);
-            var rightToes = animator.GetBoneTransform(HumanBodyBones.RightToes);
-            var leftLeg = animator.GetBoneTransform(HumanBodyBones.LeftLeg);
-            var rightLeg = animator.GetBoneTransform(HumanBodyBones.RightLeg);
+            var leftFoot = GetBoneSafe(animator, "LeftFoot");
+            var rightFoot = GetBoneSafe(animator, "RightFoot");
+            var leftToes = GetBoneSafe(animator, "LeftToes");
+            var rightToes = GetBoneSafe(animator, "RightToes");
+            var leftLowerLeg = GetBoneSafe(animator, "LeftLowerLeg");
+            var rightLowerLeg = GetBoneSafe(animator, "RightLowerLeg");
 
             if (leftFoot != null && rightFoot != null)
             {
@@ -193,18 +247,18 @@ namespace CarretaJoy.EditorTools
                     }
                 }
 
-                // Relação Leg->Foot (joelho-tornozelo)
-                if (leftLeg != null)
+                // Relação LowerLeg->Foot (joelho-tornozelo)
+                if (leftLowerLeg != null)
                 {
-                    var llRot = leftLeg.localRotation.eulerAngles;
-                    report.AppendLine($"  LeftLeg:   rot=({llRot.x:F1},{llRot.y:F1},{llRot.z:F1})");
-                    if (Mathf.Abs(llRot.z) > 15f) issues.Add($"LeftLeg roll Z={llRot.z:F1}° (perna torta)");
+                    var llRot = leftLowerLeg.localRotation.eulerAngles;
+                    report.AppendLine($"  LeftLowerLeg:   rot=({llRot.x:F1},{llRot.y:F1},{llRot.z:F1})");
+                    if (Mathf.Abs(llRot.z) > 15f) issues.Add($"LeftLowerLeg roll Z={llRot.z:F1}° (perna torta)");
                 }
-                if (rightLeg != null)
+                if (rightLowerLeg != null)
                 {
-                    var rlRot = rightLeg.localRotation.eulerAngles;
-                    report.AppendLine($"  RightLeg:  rot=({rlRot.x:F1},{rlRot.y:F1},{rlRot.z:F1})");
-                    if (Mathf.Abs(rlRot.z) > 15f) issues.Add($"RightLeg roll Z={rlRot.z:F1}° (perna torta)");
+                    var rlRot = rightLowerLeg.localRotation.eulerAngles;
+                    report.AppendLine($"  RightLowerLeg:  rot=({rlRot.x:F1},{rlRot.y:F1},{rlRot.z:F1})");
+                    if (Mathf.Abs(rlRot.z) > 15f) issues.Add($"RightLowerLeg roll Z={rlRot.z:F1}° (perna torta)");
                 }
             }
             else
@@ -215,56 +269,56 @@ namespace CarretaJoy.EditorTools
 
         static void CheckLegAlignment(Animator animator, StringBuilder report, List<string> issues, string charName)
         {
-            var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
-            var leftUpLeg = animator.GetBoneTransform(HumanBodyBones.LeftUpLeg);
-            var rightUpLeg = animator.GetBoneTransform(HumanBodyBones.RightUpLeg);
-            var leftLeg = animator.GetBoneTransform(HumanBodyBones.LeftLeg);
-            var rightLeg = animator.GetBoneTransform(HumanBodyBones.RightLeg);
+            var hips = GetBoneSafe(animator, "Hips");
+            var leftUpperLeg = GetBoneSafe(animator, "LeftUpperLeg");
+            var rightUpperLeg = GetBoneSafe(animator, "RightUpperLeg");
+            var leftLowerLeg = GetBoneSafe(animator, "LeftLowerLeg");
+            var rightLowerLeg = GetBoneSafe(animator, "RightLowerLeg");
 
-            if (hips != null && leftUpLeg != null && rightUpLeg != null)
+            if (hips != null && leftUpperLeg != null && rightUpperLeg != null)
             {
-                // UpLegs devem estar simétricos em X (largura do quadril)
-                float leftX = leftUpLeg.position.x - hips.position.x;
-                float rightX = rightUpLeg.position.x - hips.position.x;
-                report.AppendLine($"  Hips->LeftUpLeg X offset:  {leftX:F3}m");
-                report.AppendLine($"  Hips->RightUpLeg X offset: {rightX:F3}m");
+                // UpperLegs devem estar simétricos em X (largura do quadril)
+                float leftX = leftUpperLeg.position.x - hips.position.x;
+                float rightX = rightUpperLeg.position.x - hips.position.x;
+                report.AppendLine($"  Hips->LeftUpperLeg X offset:  {leftX:F3}m");
+                report.AppendLine($"  Hips->RightUpperLeg X offset: {rightX:F3}m");
                 if (Mathf.Abs(Mathf.Abs(leftX) - Mathf.Abs(rightX)) > 0.02f)
-                    issues.Add($"Quadril assimétrico: LeftUpLeg X={leftX:F3} RightUpLeg X={rightX:F3}");
+                    issues.Add($"Quadril assimétrico: LeftUpperLeg X={leftX:F3} RightUpperLeg X={rightX:F3}");
 
-                // Rotação dos UpLegs (roll)
-                var lupRot = leftUpLeg.localRotation.eulerAngles;
-                var rupRot = rightUpLeg.localRotation.eulerAngles;
-                report.AppendLine($"  LeftUpLeg  rot=({lupRot.x:F1},{lupRot.y:F1},{lupRot.z:F1})");
-                report.AppendLine($"  RightUpLeg rot=({rupRot.x:F1},{rupRot.y:F1},{rupRot.z:F1})");
-                if (Mathf.Abs(lupRot.z) > 10f) issues.Add($"LeftUpLeg roll Z={lupRot.z:F1}°");
-                if (Mathf.Abs(rupRot.z) > 10f) issues.Add($"RightUpLeg roll Z={rupRot.z:F1}°");
+                // Rotação dos UpperLegs (roll)
+                var lupRot = leftUpperLeg.localRotation.eulerAngles;
+                var rupRot = rightUpperLeg.localRotation.eulerAngles;
+                report.AppendLine($"  LeftUpperLeg  rot=({lupRot.x:F1},{lupRot.y:F1},{lupRot.z:F1})");
+                report.AppendLine($"  RightUpperLeg rot=({rupRot.x:F1},{rupRot.y:F1},{rupRot.z:F1})");
+                if (Mathf.Abs(lupRot.z) > 10f) issues.Add($"LeftUpperLeg roll Z={lupRot.z:F1}°");
+                if (Mathf.Abs(rupRot.z) > 10f) issues.Add($"RightUpperLeg roll Z={rupRot.z:F1}°");
             }
 
-            // Joelhos (Leg) - devem apontar para frente (Y≈0, Z≈0)
-            if (leftLeg != null && rightLeg != null)
+            // Joelhos (LowerLeg) - devem apontar para frente (Y≈0, Z≈0)
+            if (leftLowerLeg != null && rightLowerLeg != null)
             {
-                var llRot = leftLeg.localRotation.eulerAngles;
-                var rlRot = rightLeg.localRotation.eulerAngles;
-                report.AppendLine($"  LeftLeg  rot=({llRot.x:F1},{llRot.y:F1},{llRot.z:F1})");
-                report.AppendLine($"  RightLeg rot=({rlRot.x:F1},{rlRot.y:F1},{rlRot.z:F1})");
-                if (Mathf.Abs(llRot.z) > 10f) issues.Add($"LeftLeg roll Z={llRot.z:F1}° (joelho virado)");
-                if (Mathf.Abs(rlRot.z) > 10f) issues.Add($"RightLeg roll Z={rlRot.z:F1}° (joelho virado)");
+                var llRot = leftLowerLeg.localRotation.eulerAngles;
+                var rlRot = rightLowerLeg.localRotation.eulerAngles;
+                report.AppendLine($"  LeftLowerLeg  rot=({llRot.x:F1},{llRot.y:F1},{llRot.z:F1})");
+                report.AppendLine($"  RightLowerLeg rot=({rlRot.x:F1},{rlRot.y:F1},{rlRot.z:F1})");
+                if (Mathf.Abs(llRot.z) > 10f) issues.Add($"LeftLowerLeg roll Z={llRot.z:F1}° (joelho virado)");
+                if (Mathf.Abs(rlRot.z) > 10f) issues.Add($"RightLowerLeg roll Z={rlRot.z:F1}° (joelho virado)");
             }
         }
 
         static void CheckSpineAlignment(Animator animator, StringBuilder report, List<string> issues, string charName)
         {
-            var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
-            var spine = animator.GetBoneTransform(HumanBodyBones.Spine);
-            var spine1 = animator.GetBoneTransform(HumanBodyBones.Spine1);
-            var spine2 = animator.GetBoneTransform(HumanBodyBones.Spine2);
-            var neck = animator.GetBoneTransform(HumanBodyBones.Neck);
-            var head = animator.GetBoneTransform(HumanBodyBones.Head);
-            var leftShoulder = animator.GetBoneTransform(HumanBodyBones.LeftShoulder);
-            var rightShoulder = animator.GetBoneTransform(HumanBodyBones.RightShoulder);
+            var hips = GetBoneSafe(animator, "Hips");
+            var spine = GetBoneSafe(animator, "Spine");
+            var chest = GetBoneSafe(animator, "Chest");
+            var upperChest = GetBoneSafe(animator, "UpperChest");
+            var neck = GetBoneSafe(animator, "Neck");
+            var head = GetBoneSafe(animator, "Head");
+            var leftShoulder = GetBoneSafe(animator, "LeftShoulder");
+            var rightShoulder = GetBoneSafe(animator, "RightShoulder");
 
             var spineBones = new (string, Transform)[] {
-                ("Hips", hips), ("Spine", spine), ("Spine1", spine1), ("Spine2", spine2), ("Neck", neck), ("Head", head)
+                ("Hips", hips), ("Spine", spine), ("Chest", chest), ("UpperChest", upperChest), ("Neck", neck), ("Head", head)
             };
 
             report.AppendLine("  Coluna (rotação local):");
@@ -273,7 +327,7 @@ namespace CarretaJoy.EditorTools
                 if (bone != null)
                 {
                     var rot = bone.localRotation.eulerAngles;
-                    report.AppendLine($"    {name,-8} rot=({rot.x:F1},{rot.y:F1},{rot.z:F1})");
+                    report.AppendLine($"    {name,-12} rot=({rot.x:F1},{rot.y:F1},{rot.z:F1})");
                     if (Mathf.Abs(rot.z) > 10f) issues.Add($"Spine {name} roll Z={rot.z:F1}° (torção lateral)");
                     if (Mathf.Abs(rot.x) > 15f && name != "Head") issues.Add($"Spine {name} pitch X={rot.x:F1}°");
                 }
@@ -301,6 +355,7 @@ namespace CarretaJoy.EditorTools
             int mapped = 0, missing = 0;
             var missingList = new List<string>();
 
+            // Itera todos HumanBodyBones válidos via enum
             foreach (HumanBodyBones hb in System.Enum.GetValues(typeof(HumanBodyBones)))
             {
                 if (hb == HumanBodyBones.LastBone) continue;
@@ -312,7 +367,7 @@ namespace CarretaJoy.EditorTools
                 {
                     mapped++;
                     var rot = bone.localRotation.eulerAngles;
-                    if (LegBones.Contains(muscleName) && (Mathf.Abs(rot.z) > 15f || Mathf.Abs(rot.x) > 45f))
+                    if (LegBoneNames.Contains(muscleName) && (Mathf.Abs(rot.z) > 15f || Mathf.Abs(rot.x) > 45f))
                     {
                         report.AppendLine($"  ⚠ {muscleName} -> {GetHierarchyPath(bone)} rot=({rot.x:F1},{rot.y:F1},{rot.z:F1})");
                     }
@@ -339,7 +394,7 @@ namespace CarretaJoy.EditorTools
 
         static void CheckAnimationCurves(string fbxPath, StringBuilder report, List<string> issues, string charName)
         {
-            // Verifica animações na mesma pasta do personagem ou em Resources/Animations
+            // Verifica animações em Resources/Animations
             var animDir = "Assets/Resources/Animations";
             if (!AssetDatabase.IsValidFolder(animDir)) return;
 
@@ -359,7 +414,7 @@ namespace CarretaJoy.EditorTools
                 var clips = mi.defaultClipAnimations;
                 foreach (var clip in clips)
                 {
-                    var curveBindings = AnimationUtility.GetCurveBindings(clip.clip);
+                    var curveBindings = AnimationUtility.GetCurveBindings(clip.animationClip);
                     foreach (var binding in curveBindings)
                     {
                         // Procura curvas que afetam rotação dos pés (In-Out, Twist, FootRotation)
@@ -368,7 +423,7 @@ namespace CarretaJoy.EditorTools
                         {
                             if (prop.Contains("rotation") || prop.Contains("euler") || prop.Contains("in-out") || prop.Contains("twist"))
                             {
-                                var curve = AnimationUtility.GetEditorCurve(clip.clip, binding);
+                                var curve = AnimationUtility.GetEditorCurve(clip.animationClip, binding);
                                 if (curve != null && curve.length > 0)
                                 {
                                     float maxVal = float.MinValue, minVal = float.MaxValue;
@@ -405,6 +460,13 @@ namespace CarretaJoy.EditorTools
             return string.Join("/", parts);
         }
 
+        static Transform GetBoneSafe(Animator animator, string boneName)
+        {
+            if (BoneNameToEnum.TryGetValue(boneName, out var hb))
+                return animator.GetBoneTransform(hb);
+            return null;
+        }
+
         /// <summary>
         /// Versão resumida para CI - loga apenas problemas críticos
         /// </summary>
@@ -426,8 +488,8 @@ namespace CarretaJoy.EditorTools
                 var charIssues = new List<string>();
 
                 // Check pé esquerdo virado (crítico)
-                var leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
-                var rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+                var leftFoot = GetBoneSafe(animator, "LeftFoot");
+                var rightFoot = GetBoneSafe(animator, "RightFoot");
                 if (leftFoot != null)
                 {
                     var rot = leftFoot.localRotation.eulerAngles;
@@ -437,16 +499,15 @@ namespace CarretaJoy.EditorTools
                     }
                 }
 
-                // Check perna torta (roll Z)
-                foreach (var hbName in LegBones)
+                // Check perna torta (roll Z) - usa nomes string
+                foreach (var boneName in LegBoneNames)
                 {
-                    var hb = (HumanBodyBones)System.Enum.Parse(typeof(HumanBodyBones), hbName);
-                    var bone = animator.GetBoneTransform(hb);
+                    var bone = GetBoneSafe(animator, boneName);
                     if (bone != null)
                     {
                         var rot = bone.localRotation.eulerAngles;
                         if (Mathf.Abs(rot.z) > 15f)
-                            charIssues.Add($"{hbName} roll Z={rot.z:F1}");
+                            charIssues.Add($"{boneName} roll Z={rot.z:F1}");
                     }
                 }
 
