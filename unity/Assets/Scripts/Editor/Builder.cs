@@ -18,8 +18,8 @@ namespace CarretaJoy.EditorTools
     /// </summary>
     public static class Builder
     {
-        public const string VERSION = "0.10.22";
-        public const int VERSION_CODE = 33;
+        public const string VERSION = "0.10.23";
+        public const int VERSION_CODE = 34;
         const string SCENE = "Assets/Scenes/Main.unity";
 
         [MenuItem("Carreta Joy/Preparar projeto")]
@@ -30,19 +30,66 @@ namespace CarretaJoy.EditorTools
             Directory.CreateDirectory("Assets/Settings");
             Directory.CreateDirectory("Assets/Scenes");
             Directory.CreateDirectory("Assets/Resources/Materials");
+            Directory.CreateDirectory("Assets/Editor");
 
-            // importa primeiro os avatares de referência (T-pose limpa) antes das animações que copiam o Avatar deles
+            // importa animações de referência primeiro
             foreach (var refAnim in new[] { "Assets/Resources/Animations/Idle.fbx", "Assets/Resources/Animations/Livres/Passeio_Loop.fbx" })
                 if (File.Exists(refAnim))
                     AssetDatabase.ImportAsset(refAnim, ImportAssetOptions.ForceUpdate);
 
-            // garante que modelos e animações passaram pelas regras de importação
-            foreach (var dir in new[] { "Assets/Resources/Characters", "Assets/Resources/Animations", "Assets/Resources/Vehicles", "Assets/Resources/People", "Assets/Resources/Traffic", "Assets/Resources/Houses", "Assets/Resources/City", "Assets/Resources/Sounds", "Assets/Resources/Music" })
+            // --- PASSO 1: Importar Arthur com HumanDescription corrigida (CreateFromThisModel) ---
+            string arthurPath = "Assets/Resources/Characters/Arthur/Arthur.fbx";
+            if (File.Exists(arthurPath))
+            {
+                Log("Importando Arthur (create reference avatar)...");
+                var arthurMi = AssetImporter.GetAtPath(arthurPath) as ModelImporter;
+                if (arthurMi != null)
+                {
+                    arthurMi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                    AssetDatabase.ImportAsset(arthurPath, ImportAssetOptions.ForceUpdate);
+                }
+            }
+
+            // --- PASSO 2: Criar Avatar de Referência com pernas retas (AvatarBuilder) ---
+            Avatar referenceAvatar = CreateReferenceAvatar(arthurPath);
+            if (referenceAvatar == null)
+            {
+                LogError("Falha ao criar Avatar de Referência!");
+                return;
+            }
+
+            string refAvatarPath = "Assets/Editor/ReferenceAvatar.asset";
+            if (File.Exists(refAvatarPath))
+                AssetDatabase.DeleteAsset(refAvatarPath);
+            AssetDatabase.CreateAsset(referenceAvatar, refAvatarPath);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Log("Avatar de Referência salvo em: " + refAvatarPath);
+
+            // --- PASSO 3: Importar TODOS personagens com CopyFromOther (usa reference avatar) ---
+            string[] characters = { "Arthur", "Afonso", "Chaves", "Fofao", "Chapolin", "Mascara", "Aranha", "Capitao", "Hulk" };
+            foreach (var charName in characters)
+            {
+                string fbxPath = $"Assets/Resources/Characters/{charName}/{charName}.fbx";
+                if (!File.Exists(fbxPath)) continue;
+
+                Log($"Importando {charName} (CopyFromOther)...");
+                var mi = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+                if (mi != null)
+                {
+                    mi.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
+                    mi.sourceAvatar = referenceAvatar;
+                    AssetDatabase.ImportAsset(fbxPath, ImportAssetOptions.ForceUpdate);
+                }
+            }
+
+            // animações e outros assets
+            foreach (var dir in new[] { "Assets/Resources/Animations", "Assets/Resources/Vehicles", "Assets/Resources/People", "Assets/Resources/Traffic", "Assets/Resources/Houses", "Assets/Resources/City", "Assets/Resources/Sounds", "Assets/Resources/Music" })
                 if (AssetDatabase.IsValidFolder(dir))
                     foreach (var guid in AssetDatabase.FindAssets("", new[] { dir }))
                         AssetDatabase.ImportAsset(AssetDatabase.GUIDToAssetPath(guid), ImportAssetOptions.ForceUpdate);
 
-            // Diagnóstico de bones no CI (roda APÓS reimport para pegar avatares atualizados)
+            // Diagnóstico de bones no CI (roda APÓS reimport final)
             DiagnoseCharacterBones.LogDiagnosisToConsole();
 
             SetupPipeline();
@@ -53,6 +100,182 @@ namespace CarretaJoy.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Log("Projeto pronto");
+        }
+
+        /// <summary>
+        /// Cria Avatar de Referência com esqueleto correto (pernas retas) a partir do modelo do Arthur.
+        /// Usa AvatarBuilder.BuildHumanAvatar com HumanDescription corrigida.
+        /// </summary>
+        static Avatar CreateReferenceAvatar(string arthurFbxPath)
+        {
+            var go = AssetDatabase.LoadAssetAtPath<GameObject>(arthurFbxPath);
+            if (go == null) return null;
+
+            // HumanDescription com esqueleto standard (pernas retas = UpperLeg rotation identity)
+            var humanDesc = BuildCorrectedHumanDescription(go);
+            if (humanDesc.human.Length == 0) return null;
+
+            // Cria avatar procedural
+            var avatar = AvatarBuilder.BuildHumanAvatar(go, humanDesc);
+            if (avatar == null || !avatar.isValid || !avatar.isHuman)
+            {
+                LogError("AvatarBuilder falhou: avatar inválido");
+                return null;
+            }
+
+            avatar.name = "ReferenceAvatar";
+            return avatar;
+        }
+
+        /// <summary>
+        /// Constrói HumanDescription com esqueleto IDEAL (UpperLegs rotation = identity).
+        /// Igual ao BuildStandardSkeleton do ImportRules, mas garante rotação 0 nas pernas.
+        /// </summary>
+        static HumanDescription BuildCorrectedHumanDescription(GameObject go)
+        {
+            var allTransforms = go.GetComponentsInChildren<Transform>()
+                .Where(t => t.GetComponent<SkinnedMeshRenderer>() == null)
+                .ToDictionary(t => t.name, t => t);
+
+            // Usa os mesmos aliases do ImportRules para mapear bones
+            var humanBones = new List<HumanBone>();
+            var missingBones = new List<string>();
+
+            // Bones principais (mesma lista do ImportRules.AllRequiredHumanBones)
+            string[] requiredBones = new[]
+            {
+                "Hips", "Spine", "Chest", "UpperChest", "Neck", "Head",
+                "LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+                "RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand",
+                "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "LeftToes",
+                "RightUpperLeg", "RightLowerLeg", "RightFoot", "RightToes"
+            };
+
+            // Aliases simplificados (Mesmo padrão do ImportRules.BoneAliases)
+            var aliases = new Dictionary<string, string[]>
+            {
+                { "Hips", new[] { "Hips", "hips", "pelvis", "Pelvis", "root", "Root", "mixamorig:Hips", "Bip01", "Hip" } },
+                { "Spine", new[] { "Spine", "spine", "Spine1", "spine1", "mixamorig:Spine", "Bip01_Spine", "Spine0" } },
+                { "Chest", new[] { "Chest", "chest", "Spine2", "spine2", "mixamorig:Spine1", "mixamorig:Chest", "Bip01_Spine1" } },
+                { "UpperChest", new[] { "UpperChest", "upperchest", "Spine3", "spine3", "mixamorig:Spine2", "mixamorig:UpperChest", "Bip01_Spine2" } },
+                { "Neck", new[] { "Neck", "neck", "Neck1", "neck1", "mixamorig:Neck", "Bip01_Neck" } },
+                { "Head", new[] { "Head", "head", "Head1", "head1", "mixamorig:Head", "Bip01_Head" } },
+                { "LeftShoulder", new[] { "LeftShoulder", "leftshoulder", "L_Shoulder", "l_shoulder", "L_Clavicle", "l_clavicle", "Clavicle_L", "mixamorig:LeftShoulder", "mixamorig:LeftClavicle", "Bip01_L_Clavicle" } },
+                { "LeftUpperArm", new[] { "LeftUpperArm", "leftupperarm", "L_UpperArm", "l_upperarm", "LeftArm", "leftarm", "mixamorig:LeftArm", "mixamorig:LeftUpperArm", "Bip01_L_UpperArm" } },
+                { "LeftLowerArm", new[] { "LeftLowerArm", "leftlowerarm", "L_Forearm", "l_forearm", "L_LowerArm", "l_lowerarm", "LeftForeArm", "leftforearm", "mixamorig:LeftForeArm", "Bip01_L_Forearm" } },
+                { "LeftHand", new[] { "LeftHand", "lefthand", "L_Hand", "l_hand", "L_Wrist", "l_wrist", "mixamorig:LeftHand", "mixamorig:LeftWrist", "Bip01_L_Hand" } },
+                { "RightShoulder", new[] { "RightShoulder", "rightshoulder", "R_Shoulder", "r_shoulder", "R_Clavicle", "r_clavicle", "Clavicle_R", "mixamorig:RightShoulder", "mixamorig:RightClavicle", "Bip01_R_Clavicle" } },
+                { "RightUpperArm", new[] { "RightUpperArm", "rightupperarm", "R_UpperArm", "r_upperarm", "RightArm", "rightarm", "mixamorig:RightArm", "mixamorig:RightUpperArm", "Bip01_R_UpperArm" } },
+                { "RightLowerArm", new[] { "RightLowerArm", "rightlowerarm", "R_Forearm", "r_forearm", "R_LowerArm", "r_lowerarm", "RightForeArm", "rightforearm", "mixamorig:RightForeArm", "Bip01_R_Forearm" } },
+                { "RightHand", new[] { "RightHand", "righthand", "R_Hand", "r_hand", "R_Wrist", "r_wrist", "mixamorig:RightHand", "mixamorig:RightWrist", "Bip01_R_Hand" } },
+                { "LeftUpperLeg", new[] { "LeftUpperLeg", "leftupperleg", "L_Thigh", "l_thigh", "L_UpperLeg", "l_upperleg", "LeftUpLeg", "leftupleg", "mixamorig:LeftUpLeg", "mixamorig:LeftThigh", "Bip01_L_Thigh" } },
+                { "LeftLowerLeg", new[] { "LeftLowerLeg", "leftlowerleg", "L_Calf", "l_calf", "L_LowerLeg", "l_lowerleg", "LeftLeg", "leftleg", "mixamorig:LeftLeg", "mixamorig:LeftShin", "Bip01_L_Calf" } },
+                { "LeftFoot", new[] { "LeftFoot", "leftfoot", "L_Foot", "l_foot", "L_Ankle", "l_ankle", "mixamorig:LeftFoot", "mixamorig:LeftAnkle", "Bip01_L_Foot" } },
+                { "LeftToes", new[] { "LeftToes", "lefttoes", "L_Toes", "l_toes", "L_Toe", "l_toe", "mixamorig:LeftToes", "Bip01_L_Toe0" } },
+                { "RightUpperLeg", new[] { "RightUpperLeg", "rightupperleg", "R_Thigh", "r_thigh", "R_UpperLeg", "r_upperleg", "RightUpLeg", "rightupleg", "mixamorig:RightUpLeg", "mixamorig:RightThigh", "Bip01_R_Thigh" } },
+                { "RightLowerLeg", new[] { "RightLowerLeg", "rightlowerleg", "R_Calf", "r_calf", "R_LowerLeg", "r_lowerleg", "RightLeg", "rightleg", "mixamorig:RightLeg", "mixamorig:RightShin", "Bip01_R_Calf" } },
+                { "RightFoot", new[] { "RightFoot", "rightfoot", "R_Foot", "r_foot", "R_Ankle", "r_ankle", "mixamorig:RightFoot", "mixamorig:RightAnkle", "Bip01_R_Foot" } },
+                { "RightToes", new[] { "RightToes", "righttoes", "R_Toes", "r_toes", "R_Toe", "r_toe", "mixamorig:RightToes", "Bip01_R_Toe0" } }
+            };
+
+            foreach (var humanName in requiredBones)
+            {
+                string boneName = FindBoneStrict(allTransforms, aliases.GetValueOrDefault(humanName, new string[0]));
+                if (boneName != null)
+                {
+                    humanBones.Add(new HumanBone { humanName = humanName, boneName = boneName });
+                }
+                else
+                {
+                    missingBones.Add(humanName);
+                }
+            }
+
+            if (missingBones.Count > 0)
+                Log($"ReferenceAvatar: bones faltando ({missingBones.Count}): {string.Join(", ", missingBones)}");
+
+            // Esqueleto IDEAL com pernas RETAS (UpperLeg rotation = identity)
+            var skeletonBones = BuildIdealSkeleton(humanBones);
+
+            return new HumanDescription
+            {
+                human = humanBones.ToArray(),
+                skeleton = skeletonBones,
+                armStretch = 0.05f,
+                legStretch = 0.05f,
+                feetSpacing = 0.08f,
+                hasTranslationDoF = false
+            };
+        }
+
+        static string FindBoneStrict(Dictionary<string, Transform> allBones, string[] aliasList)
+        {
+            foreach (var alias in aliasList)
+                if (allBones.ContainsKey(alias)) return alias;
+            foreach (var alias in aliasList)
+            {
+                var match = allBones.Keys.FirstOrDefault(k => k.Equals(alias, System.StringComparison.OrdinalIgnoreCase));
+                if (match != null) return match;
+            }
+            return null;
+        }
+
+        static SkeletonBone[] BuildIdealSkeleton(List<HumanBone> humanBones)
+        {
+            var skeletonList = new List<SkeletonBone>();
+            var humanToBone = humanBones.ToDictionary(b => b.humanName, b => b.boneName);
+
+            var standardBones = new Dictionary<string, (Vector3 pos, Quaternion rot, Vector3 scale, string parent)>
+            {
+                { "Hips",      (new Vector3(0, 0.9f, 0),      Quaternion.identity, Vector3.one, "") },
+                { "Spine",     (new Vector3(0, 0.1f, 0),      Quaternion.identity, Vector3.one, "Hips") },
+                { "Chest",     (new Vector3(0, 0.12f, 0),     Quaternion.identity, Vector3.one, "Spine") },
+                { "UpperChest",(new Vector3(0, 0.12f, 0),     Quaternion.identity, Vector3.one, "Chest") },
+                { "Neck",      (new Vector3(0, 0.1f, 0),      Quaternion.identity, Vector3.one, "UpperChest") },
+                { "Head",      (new Vector3(0, 0.1f, 0),      Quaternion.identity, Vector3.one, "Neck") },
+                { "LeftShoulder",  (new Vector3(-0.15f, 0.15f, 0), Quaternion.identity, Vector3.one, "UpperChest") },
+                { "LeftUpperArm",  (new Vector3(-0.25f, 0, 0),     Quaternion.identity, Vector3.one, "LeftShoulder") },
+                { "LeftLowerArm",  (new Vector3(-0.25f, 0, 0),     Quaternion.identity, Vector3.one, "LeftUpperArm") },
+                { "LeftHand",      (new Vector3(-0.1f, 0, 0),      Quaternion.identity, Vector3.one, "LeftLowerArm") },
+                { "RightShoulder", (new Vector3(0.15f, 0.15f, 0),  Quaternion.identity, Vector3.one, "UpperChest") },
+                { "RightUpperArm", (new Vector3(0.25f, 0, 0),      Quaternion.identity, Vector3.one, "RightShoulder") },
+                { "RightLowerArm", (new Vector3(0.25f, 0, 0),      Quaternion.identity, Vector3.one, "RightUpperArm") },
+                { "RightHand",     (new Vector3(0.1f, 0, 0),       Quaternion.identity, Vector3.one, "RightLowerArm") },
+                // PERNAS RETAS: UpperLeg rotation = identity (0°), NÃO 180°
+                { "LeftUpperLeg",  (new Vector3(-0.1f, -0.4f, 0),  Quaternion.identity, Vector3.one, "Hips") },
+                { "LeftLowerLeg",  (new Vector3(0, -0.4f, 0),     Quaternion.identity, Vector3.one, "LeftUpperLeg") },
+                { "LeftFoot",      (new Vector3(0, -0.1f, 0.05f), Quaternion.identity, Vector3.one, "LeftLowerLeg") },
+                { "LeftToes",      (new Vector3(0, 0, 0.08f),       Quaternion.identity, Vector3.one, "LeftFoot") },
+                { "RightUpperLeg", (new Vector3(0.1f, -0.4f, 0),   Quaternion.identity, Vector3.one, "Hips") },
+                { "RightLowerLeg", (new Vector3(0, -0.4f, 0),     Quaternion.identity, Vector3.one, "RightUpperLeg") },
+                { "RightFoot",     (new Vector3(0, -0.1f, 0.05f), Quaternion.identity, Vector3.one, "RightLowerLeg") },
+                { "RightToes",     (new Vector3(0, 0, 0.08f),       Quaternion.identity, Vector3.one, "RightFoot") }
+            };
+
+            var boneOrder = new[]
+            {
+                "Hips", "Spine", "Chest", "UpperChest", "Neck", "Head",
+                "LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+                "RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand",
+                "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "LeftToes",
+                "RightUpperLeg", "RightLowerLeg", "RightFoot", "RightToes"
+            };
+
+            foreach (var humanName in boneOrder)
+            {
+                if (!standardBones.TryGetValue(humanName, out var std)) continue;
+                if (!humanToBone.ContainsKey(humanName)) continue;
+
+                skeletonList.Add(new SkeletonBone
+                {
+                    name = humanToBone[humanName],
+                    position = std.pos,
+                    rotation = std.rot,
+                    scale = std.scale
+                });
+            }
+
+            return skeletonList.ToArray();
         }
 
         // ---------------- URP ----------------
