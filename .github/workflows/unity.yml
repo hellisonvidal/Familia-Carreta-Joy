@@ -50,18 +50,16 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - name: Instalar Android SDK (platform-33, build-tools, platform-tools)
+      - name: Configurar Android SDK (cache + cmdline-tools)
         if: matrix.target == 'Android'
         uses: android-actions/setup-android@v3
         with:
-          api-level: 33
-          ndk-version: r27c
           cmdline-tools-version: latest
           cache: true
-      - name: Instalar pacotes Android SDK (sdkmanager direto)
+      - name: Instalar pacotes Android SDK (sdkmanager explícito)
         if: matrix.target == 'Android'
         run: |
-          sdkmanager --install "platforms;android-33" "build-tools;34.0.0" "platform-tools"
+          sdkmanager --install "platforms;android-33" "build-tools;34.0.0" "platform-tools" "ndk;27.1.12297006"
 
       - name: Gerar keystore de debug (mesmo do app antigo p/ atualização in-place)
         if: matrix.target == 'Android'
