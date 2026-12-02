@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -19,8 +20,8 @@ namespace CarretaJoy.EditorTools
     /// </summary>
     public static class Builder
     {
-        public const string VERSION = "0.10.24";
-        public const int VERSION_CODE = 35;
+        public const string VERSION = "0.10.25";
+        public const int VERSION_CODE = 36;
         const string SCENE = "Assets/Scenes/Main.unity";
 
         [MenuItem("Carreta Joy/Preparar projeto")]
@@ -55,7 +56,7 @@ namespace CarretaJoy.EditorTools
             Avatar referenceAvatar = CreateReferenceAvatar(arthurPath);
             if (referenceAvatar == null)
             {
-                LogError("Falha ao criar Avatar de Referência!");
+                Debug.LogError("Falha ao criar Avatar de Referência!");
                 return;
             }
 
@@ -120,7 +121,7 @@ namespace CarretaJoy.EditorTools
             var avatar = AvatarBuilder.BuildHumanAvatar(go, humanDesc);
             if (avatar == null || !avatar.isValid || !avatar.isHuman)
             {
-                LogError("AvatarBuilder falhou: avatar inválido");
+                Debug.LogError("AvatarBuilder falhou: avatar inválido");
                 return null;
             }
 
