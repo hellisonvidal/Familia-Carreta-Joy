@@ -18,16 +18,14 @@ namespace CarretaJoy.EditorTools
     /// </summary>
     public static class Builder
     {
-        public const string VERSION = "0.10.21";
-        public const int VERSION_CODE = 32;
+        public const string VERSION = "0.10.22";
+        public const int VERSION_CODE = 33;
         const string SCENE = "Assets/Scenes/Main.unity";
 
         [MenuItem("Carreta Joy/Preparar projeto")]
         public static void Setup()
         {
             Log("Preparando projeto " + VERSION);
-            // Diagnóstico de bones no CI (loga todos bones de cada personagem)
-            DiagnoseCharacterBones.LogDiagnosisToConsole();
 
             Directory.CreateDirectory("Assets/Settings");
             Directory.CreateDirectory("Assets/Scenes");
@@ -43,6 +41,9 @@ namespace CarretaJoy.EditorTools
                 if (AssetDatabase.IsValidFolder(dir))
                     foreach (var guid in AssetDatabase.FindAssets("", new[] { dir }))
                         AssetDatabase.ImportAsset(AssetDatabase.GUIDToAssetPath(guid), ImportAssetOptions.ForceUpdate);
+
+            // Diagnóstico de bones no CI (roda APÓS reimport para pegar avatares atualizados)
+            DiagnoseCharacterBones.LogDiagnosisToConsole();
 
             SetupPipeline();
             SetupInputAxes();
