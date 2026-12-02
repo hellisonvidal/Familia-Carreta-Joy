@@ -457,11 +457,12 @@ namespace CarretaJoy.EditorTools
                 { "RightArm",      (new Vector3(0.25f, 0, 0),      Quaternion.identity, Vector3.one, "RightShoulder") },
                 { "RightForeArm",  (new Vector3(0.25f, 0, 0),      Quaternion.identity, Vector3.one, "RightArm") },
                 { "RightHand",     (new Vector3(0.1f, 0, 0),       Quaternion.identity, Vector3.one, "RightForeArm") },
-                { "LeftUpLeg",  (new Vector3(-0.1f, -0.4f, 0), Quaternion.identity, Vector3.one, "Hips") },
+                // UpperLegs: modelos Quaternius têm roll Z≈180° no bind pose → match com Quaternion.Euler(0,0,180)
+                { "LeftUpLeg",  (new Vector3(-0.1f, -0.4f, 0),  Quaternion.Euler(0, 0, 180f), Vector3.one, "Hips") },
                 { "LeftLeg",    (new Vector3(0, -0.4f, 0),     Quaternion.identity, Vector3.one, "LeftUpLeg") },
                 { "LeftFoot",   (new Vector3(0, -0.1f, 0.05f), Quaternion.identity, Vector3.one, "LeftLeg") },
                 { "LeftToes",   (new Vector3(0, 0, 0.08f),       Quaternion.identity, Vector3.one, "LeftFoot") },
-                { "RightUpLeg", (new Vector3(0.1f, -0.4f, 0),  Quaternion.identity, Vector3.one, "Hips") },
+                { "RightUpLeg", (new Vector3(0.1f, -0.4f, 0),   Quaternion.Euler(0, 0, 180f), Vector3.one, "Hips") },
                 { "RightLeg",   (new Vector3(0, -0.4f, 0),     Quaternion.identity, Vector3.one, "RightUpLeg") },
                 { "RightFoot",  (new Vector3(0, -0.1f, 0.05f), Quaternion.identity, Vector3.one, "RightLeg") },
                 { "RightToes",  (new Vector3(0, 0, 0.08f),       Quaternion.identity, Vector3.one, "RightFoot") }
