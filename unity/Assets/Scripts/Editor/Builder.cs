@@ -20,8 +20,8 @@ namespace CarretaJoy.EditorTools
     /// </summary>
     public static class Builder
     {
-        public const string VERSION = "0.10.25";
-        public const int VERSION_CODE = 36;
+        public const string VERSION = "0.10.26";
+        public const int VERSION_CODE = 37;
         const string SCENE = "Assets/Scenes/Main.unity";
 
         [MenuItem("Carreta Joy/Preparar projeto")]
@@ -452,7 +452,7 @@ namespace CarretaJoy.EditorTools
             PlayerSettings.SetApplicationIdentifier(android, "com.familia.carretajoy");
             PlayerSettings.bundleVersion = VERSION;
             PlayerSettings.Android.bundleVersionCode = VERSION_CODE;
-            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel33;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetManagedStrippingLevel(android, ManagedStrippingLevel.Low);
@@ -520,7 +520,11 @@ namespace CarretaJoy.EditorTools
             var report = BuildPipeline.BuildPlayer(opt);
             var s = report.summary;
             Log($"Resultado: {s.result}  tamanho: {s.totalSize / (1024 * 1024)} MB  erros: {s.totalErrors}  saída: {outPath}");
-            if (s.result != BuildResult.Succeeded) throw new Exception("Falha ao gerar o APK: " + s.result);
+            if (s.result != BuildResult.Succeeded)
+            {
+                var errors = string.Join("\n", s.messages.Where(m => m.type == LogType.Error).Select(m => m.content));
+                throw new Exception("Falha ao gerar o APK: " + s.result + "\nErros:\n" + errors);
+            }
         }
 
         [MenuItem("Carreta Joy/Gerar Windows")]
@@ -545,7 +549,11 @@ namespace CarretaJoy.EditorTools
             };
             var s = BuildPipeline.BuildPlayer(opt).summary;
             Log($"Windows: {s.result}  erros: {s.totalErrors}  saída: {outPath}");
-            if (s.result != BuildResult.Succeeded) throw new Exception("Falha ao gerar o Windows: " + s.result);
+            if (s.result != BuildResult.Succeeded)
+            {
+                var errors = string.Join("\n", s.messages.Where(m => m.type == LogType.Error).Select(m => m.content));
+                throw new Exception("Falha ao gerar o Windows: " + s.result + "\nErros:\n" + errors);
+            }
         }
 
         static string Arg(string name)
