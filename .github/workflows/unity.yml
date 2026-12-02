@@ -57,11 +57,11 @@ jobs:
           api-level: 33
           ndk-version: r27c
           cmdline-tools-version: latest
-          packages: |
-            platforms;android-33
-            build-tools;34.0.0
-            platform-tools
           cache: true
+      - name: Instalar pacotes Android SDK (sdkmanager direto)
+        if: matrix.target == 'Android'
+        run: |
+          sdkmanager --install "platforms;android-33" "build-tools;34.0.0" "platform-tools"
 
       - name: Gerar keystore de debug (mesmo do app antigo p/ atualização in-place)
         if: matrix.target == 'Android'
