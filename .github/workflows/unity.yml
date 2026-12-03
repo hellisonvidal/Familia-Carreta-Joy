@@ -63,6 +63,20 @@ jobs:
           key: Library-${{ matrix.target }}-${{ hashFiles('unity/Assets/**', 'unity/Packages/**', 'unity/ProjectSettings/**') }}
           restore-keys: Library-${{ matrix.target }}-
 
+      - name: Configurar Android SDK (setup-android + sdkmanager explícito)
+        if: matrix.target == 'Android'
+        uses: android-actions/setup-android@v3
+        with:
+          api-level: 34
+          ndk-version: r27c
+          cmdline-tools-version: latest
+          cache: true
+
+      - name: Instalar pacotes Android SDK (sdkmanager explícito)
+        if: matrix.target == 'Android'
+        run: |
+          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+
       - name: Compilar no Unity
         uses: game-ci/unity-builder@v4
         with:
@@ -73,10 +87,6 @@ jobs:
           buildName: CarretaJoy3D
           buildMethod: ${{ matrix.method }}
           allowDirtyBuild: true
-          androidSdkPackages: |
-            platforms;android-34
-            build-tools;34.0.0
-            platform-tools
 
       - name: Ler versão
         id: ver
