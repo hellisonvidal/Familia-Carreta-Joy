@@ -50,30 +50,6 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - name: Instalar Android SDK (manual) + setar ANDROID_HOME
-        if: matrix.target == 'Android'
-        run: |
-          ANDROID_SDK_ROOT="/usr/local/lib/android/sdk"
-          CMDLINE_TOOLS="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -f "$CMDLINE_TOOLS" ]; then
-            mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
-            cd "$ANDROID_SDK_ROOT/cmdline-tools"
-            wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-            unzip -q commandlinetools-linux-11076708_latest.zip
-            mv cmdline-tools latest
-            rm commandlinetools-linux-11076708_latest.zip
-          fi
-          yes | "$CMDLINE_TOOLS" --install "platforms;android-33" "build-tools;34.0.0" "platform-tools" "ndk;27.1.12297006"
-          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-      - name: Cache Android SDK
-        if: matrix.target == 'Android'
-        uses: actions/cache@v4
-        with:
-          path: /usr/local/lib/android/sdk
-          key: android-sdk-${{ hashFiles('.github/workflows/unity.yml') }}
-          restore-keys: android-sdk-
-
       - name: Gerar keystore de debug (mesmo do app antigo p/ atualização in-place)
         if: matrix.target == 'Android'
         run: |
@@ -97,6 +73,7 @@ jobs:
           buildName: CarretaJoy3D
           buildMethod: ${{ matrix.method }}
           allowDirtyBuild: true
+          androidSdkPackages: platforms;android-33 build-tools;34.0.0 platform-tools ndk;27.1.12297006
 
       - name: Ler versão
         id: ver
