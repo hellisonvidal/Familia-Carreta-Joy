@@ -74,10 +74,9 @@ jobs:
           buildMethod: ${{ matrix.method }}
           allowDirtyBuild: true
           androidSdkPackages: |
-            platforms;android-33
+            platforms;android-34
             build-tools;34.0.0
             platform-tools
-            ndk;27.1.12297006
 
       - name: Ler versão
         id: ver
