@@ -17,7 +17,7 @@ namespace CarretaJoy
         class Car
         {
             public Transform t; public Transform model; public readonly List<Transform> wheels = new List<Transform>(); public float wheelR = 0.35f;
-            public Vector2[] path; public int seg; public float u, dir = 1, speed, cruise, len, spin;
+            public Vector2[] path; public int seg; public float u, dir = 1, speed, cruise, len, spin, stuckT;
         }
 
         PgCity city; Truck truck;
@@ -154,6 +154,8 @@ namespace CarretaJoy
             spawnT -= dt;
             if (cars.Count < Max && spawnT <= 0) { spawnT = 0.4f; Spawn(focus); }
             foreach (var c in cars) Drive(c, dt);
+            for (int i = cars.Count - 1; i >= 0; i--)
+                if (cars[i].speed < -900f) { Destroy(cars[i].t.gameObject); cars.RemoveAt(i); }
         }
 
         void Drive(Car c, float dt)
@@ -161,7 +163,15 @@ namespace CarretaJoy
             // freia para meninos, para a carreta e para o carro da frente
             var p = c.t.position; var f = c.t.forward;
             float want = c.cruise;
-            if (truck != null && truck.DistanceTo(p + f * (c.len / 2f + 3f)) < 3f) want = 0;
+            bool yieldTruck = false;
+            if (truck != null)
+            {
+                // distância de frenagem + folga: varre o corredor à frente do carro contra o corpo todo da carreta
+                float look = 4f + c.speed * c.speed / 14f;
+                if (truck.BodyNear(p, f, c.t.right, c.len, look, 1.0f)) { want = 0; yieldTruck = true; }
+            }
+            c.stuckT = (yieldTruck && c.speed < 0.2f) ? c.stuckT + dt : 0f;
+            if (c.stuckT > 6f) c.speed = -999f;   // travado de frente com a carreta: some (retirado no Tick)
             if (Blocked != null && Blocked(p + f * (c.len / 2f + 3f), 3.5f)) want = 0;
             foreach (var o in cars)
             {
@@ -170,7 +180,8 @@ namespace CarretaJoy
                 float ahead = Vector3.Dot(d, f);
                 if (ahead > 0 && ahead < c.len / 2f + o.len / 2f + 4f && Mathf.Abs(Vector3.Dot(d, c.t.right)) < 1.6f) { want = Mathf.Min(want, Mathf.Max(0, o.speed - 1f)); }
             }
-            c.speed = Mathf.MoveTowards(c.speed, want, (want < c.speed ? 9f : 2.5f) * dt);
+            if (c.speed < -900f) return;
+            c.speed = Mathf.MoveTowards(c.speed, want, (want < c.speed ? 12f : 2.5f) * dt);
             // avança pela rua; no fim procura uma rua que continue dali ou faz o retorno
             Vector2 a = c.path[c.seg], b = c.path[c.seg + 1];
             float L = Mathf.Max(0.01f, Vector2.Distance(a, b));

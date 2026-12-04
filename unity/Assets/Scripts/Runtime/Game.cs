@@ -208,6 +208,9 @@ namespace CarretaJoy
         public void NextMusic() => music.Next();
         public string MusicTitle => music != null ? music.NowPlaying : "";
         void CheckUpdates() { if (Application.internetReachability != NetworkReachability.NotReachable) updater.Check(); }
+        public bool IsNight => night;
+        public void ToggleNight() { SetNight(!night); }
+        public void NextCamera() { Settings.CamMode = (Settings.CamMode + 1) % Settings.CamNames.Length; rig.mode = Settings.CamMode; Settings.Save(); ui.ShowToast("Câmera: " + Settings.CamNames[Settings.CamMode]); }
         public void GoMenu() { if (Driving) ToggleDrive(false); if (group) { group = false; rig.distance = savedDist; } playing = false; menu.Open(MenuUI.Page.Main); }
         public void PreviewStart() { if (!playing) PlaceAtStart(); }
         public void SelectPlayer(int i) { if (Driving) ToggleDrive(false); SetPlayer(i); if (player != null) ui.ShowToast("Agora: " + player.Name); }
@@ -461,6 +464,7 @@ namespace CarretaJoy
             if (ui.Pressed("correr")) { player.Running = true; ui.ShowToast("Correndo"); }
             if (ui.Pressed("andar")) { player.Running = false; ui.ShowToast("Andando"); }
             ui.B["correr"].toggled = player.Running; ui.B["andar"].toggled = !player.Running;
+            ui.B["correr"].label = player.Running ? "ANDAR" : "CORRER";
             if (ui.Pressed("manobras")) { tricksOpen = !tricksOpen; ui.B["manobras"].toggled = tricksOpen; }
             if (ui.Pressed("pular")) player.Jump();
             foreach (var b in TrickBtns) if (ui.Pressed(b)) OnTrickButton(b);
@@ -711,7 +715,7 @@ namespace CarretaJoy
         {
             foreach (var id in new[] { "pular", "correr", "andar", "manobras", "dancar", "subir" }) ui.B[id].visible = foot;
             // manobras: abertas pelo botão MANOBRAS (o controle de videogame alcança sempre)
-            foreach (var id in new[] { "mortal", "flip", "pirueta", "rolar", "deslizar", "ninja" }) ui.B[id].visible = foot && (tricksOpen || Pad.Connected);
+            foreach (var id in new[] { "mortal", "flip", "pirueta", "rolar", "deslizar", "ninja" }) ui.B[id].visible = foot && (tricksOpen || Pad.Connected || !Application.isMobilePlatform);
             ui.B["buzina"].visible = !foot;
             ui.B["seguro"].visible = !foot;
         }

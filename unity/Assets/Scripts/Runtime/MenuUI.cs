@@ -5,7 +5,7 @@ namespace CarretaJoy
     /// <summary>Menus: inicial, personagem, ponto de partida, ajustes, pausa e troca de personagem.</summary>
     public class MenuUI : MonoBehaviour
     {
-        public enum Page { None, Main, Chars, Start, Settings, Pause, Picker, Trucks, Combos }
+        public enum Page { None, Main, Chars, Start, Settings, Pause, Picker, Trucks, Combos, Controls }
         public Page page = Page.Main;
         Page back = Page.Main;
         public Game game;
@@ -33,7 +33,7 @@ namespace CarretaJoy
         {
             openedFrame = Time.frameCount;
             unlockTime = Time.unscaledTime + 0.35f;
-            if (p == Page.Settings || p == Page.Chars || p == Page.Start || p == Page.Trucks || p == Page.Combos) back = page;
+            if (p == Page.Settings || p == Page.Chars || p == Page.Start || p == Page.Trucks || p == Page.Combos || p == Page.Controls) back = page;
             page = p;
             scroll = Vector2.zero;
         }
@@ -108,11 +108,45 @@ namespace CarretaJoy
                 case Page.Pause: Pause(W, H); break;
                 case Page.Trucks: Trucks(W, H); break;
                 case Page.Combos: CombosPage(W, H); break;
+                case Page.Controls: ControlsPage(W, H); break;
             }
             GUI.EndGroup();
         }
 
-        bool B(Rect r, string s, bool sel = false) => GUI.Button(r, s, sel ? btnSel : btn) && CanClick;
+        bool B(Rect r, string s, bool sel = false)
+        {
+            var st = sel ? btnSel : btn;
+            int fs = st.fontSize;
+            st.fontSize = FitSize(s, r.width - 2.5f * u, r.height - 1f * u, fs, st, false);
+            bool hit = GUI.Button(r, s, st);
+            st.fontSize = fs;
+            return hit && CanClick;
+        }
+
+        /// <summary>Maior fonte (até max) em que o texto cabe no retângulo — nada fica cortado.</summary>
+        int FitSize(string s, float w, float h, int max, GUIStyle st, bool wrap)
+        {
+            int fs = Mathf.Max(8, max);
+            var c = new GUIContent(s ?? "");
+            var oldSize = st.fontSize;
+            for (; fs > 8; fs--)
+            {
+                st.fontSize = fs;
+                bool ok = wrap ? st.CalcHeight(c, Mathf.Max(1, w)) <= h : st.CalcSize(c).x <= w && st.CalcSize(c).y <= h + 0.5f * u;
+                if (ok) break;
+            }
+            st.fontSize = oldSize;
+            return fs;
+        }
+
+        /// <summary>Rótulo que encolhe a fonte até caber no retângulo (sem cortar).</summary>
+        void Lbl(Rect r, string s, GUIStyle st)
+        {
+            int old = st.fontSize;
+            st.fontSize = FitSize(s, r.width, r.height, old, st, st.wordWrap);
+            GUI.Label(r, s, st);
+            st.fontSize = old;
+        }
 
         /// <summary>Aviso de versão nova no menu inicial: baixa e instala sem sair do jogo.</summary>
         void UpdateBox(float W, float x, float y, float w)
@@ -127,7 +161,7 @@ namespace CarretaJoy
                 GUI.DrawTexture(new Rect(r.x, r.y, r.width * Mathf.Clamp01(up.Progress), r.height), rr);
                 GUI.color = Color.white;
                 var oldA = small.alignment; small.alignment = TextAnchor.MiddleCenter;
-                GUI.Label(r, up.Status, small);
+                Lbl(r, up.Status, small);
                 small.alignment = oldA;
             }
             else if (up.Available)
@@ -139,17 +173,17 @@ namespace CarretaJoy
                 if (B(r, "Tentar procurar versão", false)) up.Check();
             }
             if (!up.Busy && !string.IsNullOrEmpty(up.Status))
-                GUI.Label(new Rect(x, r.yMax + 0.5f * u, w, 7.5f * u), up.Status, small);
+                Lbl(new Rect(x, r.yMax + 0.5f * u, w, 7.5f * u), up.Status, small);
         }
 
         void Title(float W, float y, string t, string s)
         {
             var c = title.normal.textColor;
-            title.normal.textColor = new Color(0, 0, 0, 0.5f); GUI.Label(new Rect(4, y + 4, W, 14 * u), t, title);
-            title.normal.textColor = new Color(1f, 0.85f, 0.2f); GUI.Label(new Rect(0, y, W, 14 * u), t, title);
+            title.normal.textColor = new Color(0, 0, 0, 0.5f); Lbl(new Rect(4, y + 4, W, 14 * u), t, title);
+            title.normal.textColor = new Color(1f, 0.85f, 0.2f); Lbl(new Rect(0, y, W, 14 * u), t, title);
             title.normal.textColor = c;
             sub.normal.textColor = Color.white;
-            if (s != null) GUI.Label(new Rect(0, y + 13 * u, W, 6 * u), s, sub);
+            if (s != null) Lbl(new Rect(0, y + 13 * u, W, 6 * u), s, sub);
         }
 
         readonly System.Collections.Generic.Dictionary<string, Texture2D> previews = new System.Collections.Generic.Dictionary<string, Texture2D>();
@@ -178,29 +212,30 @@ namespace CarretaJoy
             lbl.alignment = TextAnchor.MiddleCenter;
             int fs = lbl.fontSize;
             lbl.fontSize = Mathf.RoundToInt(Mathf.Min(3.4f * u, r.width / Mathf.Max(8, caption.Length) * 1.7f));
-            GUI.Label(new Rect(inner.x, imgR.yMax, inner.width, capH), caption, lbl);
+            Lbl(new Rect(inner.x, imgR.yMax, inner.width, capH), caption, lbl);
             lbl.fontSize = fs; lbl.alignment = TextAnchor.MiddleLeft;
-            if (note != null) { GUI.color = new Color(1, 0.85f, 0.2f); GUI.Label(new Rect(imgR.x + u, imgR.y + u, imgR.width, 4 * u), note, small); GUI.color = Color.white; }
+            if (note != null) { GUI.color = new Color(1, 0.85f, 0.2f); Lbl(new Rect(imgR.x + u, imgR.y + u, imgR.width, 4 * u), note, small); GUI.color = Color.white; }
             return clickable && GUI.Button(r, GUIContent.none, GUIStyle.none) && CanClick;
         }
 
         void Main(float W, float H)
         {
             // coluna da esquerda: botões; direita: vitrine visual da carreta, personagem e local escolhidos
-            float x = 5 * u, bw = Mathf.Min(58 * u, W * 0.36f), bh = 8f * u, gap = 9.4f * u, y = 26 * u;
+            float x = 5 * u, bw = Mathf.Min(60 * u, W * 0.38f), bh = 7.2f * u, gap = 8.6f * u, y = 24 * u;
             var c = title.alignment; title.alignment = TextAnchor.MiddleLeft; sub.alignment = TextAnchor.MiddleLeft;
-            title.normal.textColor = new Color(0, 0, 0, 0.5f); GUI.Label(new Rect(x + 4, 4 * u + 4, W, 14 * u), "CARRETA JOY", title);
-            title.normal.textColor = Color.HSVToRGB(Mathf.Repeat(Time.unscaledTime * 0.08f, 1f), 0.35f, 1f); GUI.Label(new Rect(x, 4 * u, W, 14 * u), "CARRETA JOY", title);
-            sub.normal.textColor = Color.white; GUI.Label(new Rect(x + u, 17 * u, W, 6 * u), "Ponta Grossa - PR", sub);
+            title.normal.textColor = new Color(0, 0, 0, 0.5f); Lbl(new Rect(x + 4, 4 * u + 4, bw + 8 * u, 14 * u), "CARRETA JOY", title);
+            title.normal.textColor = Color.HSVToRGB(Mathf.Repeat(Time.unscaledTime * 0.08f, 1f), 0.35f, 1f); Lbl(new Rect(x, 4 * u, bw + 8 * u, 14 * u), "CARRETA JOY", title);
+            sub.normal.textColor = Color.white; Lbl(new Rect(x + u, 17 * u, bw, 6 * u), "Ponta Grossa - PR", sub);
             title.alignment = c; sub.alignment = TextAnchor.MiddleCenter;
-            if (B(new Rect(x, y, bw, bh * 1.15f), "JOGAR", true)) game.StartGame();
-            y += gap * 1.12f;
+            if (B(new Rect(x, y, bw, bh * 1.2f), "JOGAR", true)) game.StartGame();
+            y += bh * 1.2f + 1.6f * u;
             if (B(new Rect(x, y, bw, bh), "Personagem: " + game.CharName(Settings.StartChar))) Open(Page.Chars); y += gap;
             if (B(new Rect(x, y, bw, bh), "Carreta: " + game.TruckName(Settings.Truck))) Open(Page.Trucks); y += gap;
             if (B(new Rect(x, y, bw, bh), "Partida: " + game.StopName(Settings.StartStop))) Open(Page.Start); y += gap;
-            if (B(new Rect(x, y, bw / 2 - u, bh), "Combos")) Open(Page.Combos);
-            if (B(new Rect(x + bw / 2 + u, y, bw / 2 - u, bh), "Ajustes")) Open(Page.Settings); y += gap;
-            if (B(new Rect(x, y, bw, bh * 0.8f), "Sair")) Application.Quit();
+            if (B(new Rect(x, y, bw / 2 - u * 0.5f, bh), "Combos")) Open(Page.Combos);
+            if (B(new Rect(x + bw / 2 + u * 0.5f, y, bw / 2 - u * 0.5f, bh), "Controles")) Open(Page.Controls); y += gap;
+            if (B(new Rect(x, y, bw / 2 - u * 0.5f, bh), "Ajustes")) Open(Page.Settings);
+            if (B(new Rect(x + bw / 2 + u * 0.5f, y, bw / 2 - u * 0.5f, bh), "Sair")) Application.Quit();
 
             // vitrine apenas visual (evita abrir a seleção de carreta por toque acidental ao abrir o jogo)
             float sx = x + bw + 5 * u, sw = W - sx - 4 * u;
@@ -218,10 +253,10 @@ namespace CarretaJoy
                     Card(new Rect(big.xMax - sh2 * 0.85f, big.yMax + 2 * u, sh2 * 0.85f, sh2), Portrait(Settings.StartChar), game.CharName(Settings.StartChar), false, false, null, false);
                 }
             }
-            UpdateBox(W, x, H - 16.5f * u, bw);
+            UpdateBox(W, x, H - 21f * u, bw);
             small.alignment = TextAnchor.LowerRight;
-            GUI.Label(new Rect(0, H - 10 * u, W - 3 * u, 4.5f * u), "versão " + Application.version, small);
-            GUI.Label(new Rect(0, H - 5.5f * u, W - 3 * u, 5 * u), (Pad.Connected ? "Controle: A jogar · Y personagem · X partida · LB carreta    " : "") + "Mapa: © colaboradores do OpenStreetMap", small);
+            Lbl(new Rect(W * 0.4f, H - 10 * u, W * 0.6f - 3 * u, 4.5f * u), "versão " + Application.version, small);
+            Lbl(new Rect(W * 0.3f, H - 5.5f * u, W * 0.7f - 3 * u, 5 * u), (Pad.Connected ? "Controle: A jogar · Y personagem · X partida · LB carreta   |   " : "") + "Mapa: © colaboradores do OpenStreetMap", small);
             small.alignment = TextAnchor.MiddleLeft;
         }
 
@@ -249,16 +284,16 @@ namespace CarretaJoy
             void Line(float cx, float cy, string a, string b)
             {
                 GUI.DrawTexture(new Rect(cx, cy, colW - 2 * u, rowH - 0.8f * u), rr, ScaleMode.StretchToFill, true, 0, new Color(0.25f, 0.12f, 0.4f, 0.85f), 0, 1.4f * u);
-                GUI.Label(new Rect(cx + 2 * u, cy, colW * 0.55f, rowH - 0.8f * u), a, lbl);
+                Lbl(new Rect(cx + 2 * u, cy, colW * 0.55f, rowH - 0.8f * u), a, lbl);
                 GUI.color = new Color(1f, 0.85f, 0.2f);
-                GUI.Label(new Rect(cx + colW * 0.55f, cy, colW * 0.45f - 3 * u, rowH - 0.8f * u), b, lbl);
+                Lbl(new Rect(cx + colW * 0.55f, cy, colW * 0.45f - 3 * u, rowH - 0.8f * u), b, lbl);
                 GUI.color = Color.white;
             }
             int fs = lbl.fontSize; lbl.fontSize = Mathf.RoundToInt(2.9f * u);
-            GUI.Label(new Rect(x, y - 5 * u, colW, 5 * u), "ACROBACIAS", lbl);
+            Lbl(new Rect(x, y - 5 * u, colW, 5 * u), "ACROBACIAS", lbl);
             float yy = y;
             foreach (var c in Game.Combos) { Line(x, yy, Game.BtnName(c.a) + " + " + Game.BtnName(c.b), Kid.TrickTitle(c.move)); yy += rowH; }
-            GUI.Label(new Rect(x + colW + 2 * u, y - 5 * u, colW, 5 * u), "DANÇANDO + BOTÃO", lbl);
+            Lbl(new Rect(x + colW + 2 * u, y - 5 * u, colW, 5 * u), "DANÇANDO + BOTÃO", lbl);
             yy = y;
             foreach (var d in Game.DanceCombos)
             {
@@ -267,7 +302,7 @@ namespace CarretaJoy
             }
             Line(x + colW + 2 * u, yy, "DANÇAR de novo", "troca a dança"); yy += rowH;
             lbl.fontSize = fs;
-            GUI.Label(new Rect(x, Mathf.Max(yy, y + rowH * Game.Combos.Length) + u, colW * 2, 6 * u), "Manobras emendadas (uma logo depois da outra) contam SEQUÊNCIA; 5 seguidas = SUPER COMBO!", small);
+            Lbl(new Rect(x, Mathf.Max(yy, y + rowH * Game.Combos.Length) + u, colW * 2, 6 * u), "Manobras emendadas (uma logo depois da outra) contam SEQUÊNCIA; 5 seguidas = SUPER COMBO!", small);
             float bw = 40 * u, bh = 8 * u;
             if (B(new Rect((W - bw) / 2, H - bh - 3 * u, bw, bh), "Voltar")) page = back;
         }
@@ -301,7 +336,7 @@ namespace CarretaJoy
                 var img = new Rect(rect.x + u, rect.y + u, rect.width - 2 * u, rect.width - 2 * u);
                 if (pr != null) GUI.DrawTexture(img, pr, ScaleMode.ScaleToFit, true);
                 lbl.alignment = TextAnchor.MiddleCenter; lbl.fontSize = Mathf.RoundToInt(Mathf.Min(3.4f * u, cw / Mathf.Max(6, game.CharName(i).Length) * 1.7f));
-                GUI.Label(new Rect(rect.x, img.yMax, rect.width, rect.yMax - img.yMax), game.CharName(i), lbl);
+                Lbl(new Rect(rect.x, img.yMax, rect.width, rect.yMax - img.yMax), game.CharName(i), lbl);
                 lbl.alignment = TextAnchor.MiddleLeft;
                 if (GUI.Button(rect, GUIContent.none, GUIStyle.none) && CanClick) PickChar(i);
             }
@@ -342,7 +377,7 @@ namespace CarretaJoy
                     if (a) PickTruck(cursor);
                     else if (bk) page = back;
                     break;
-                case Page.Combos:
+                case Page.Combos: case Page.Controls:
                     if (a || bk || st) page = back;
                     break;
                 case Page.Chars: case Page.Picker:
@@ -392,31 +427,43 @@ namespace CarretaJoy
 
         void SettingsPage(float W, float H)
         {
-            Title(W, 2 * u, "AJUSTES", null);
-            float x = W / 2 - 60 * u, y = 15 * u, rowH = Mathf.Min(9.4f * u, (H - 15 * u - 24 * u) / 8f), lw = 40 * u, cw = 80 * u;
-            void Row(string name) { GUI.Label(new Rect(x, y, lw, rowH * 0.9f), name, lbl); }
-            int Choice(int cur, string[] opts)
+            Title(W, 1.5f * u, "AJUSTES", null);
+            // duas colunas: rótulo em cima, controle embaixo — tudo cabe sem cortar em qualquer tela
+            float gap = 4 * u, colW = Mathf.Min((W - 8 * u - gap) / 2, 62 * u);
+            float x0 = (W - (colW * 2 + gap)) / 2, y0 = 16 * u, cellH = 12.2f * u, ctrlH = 6.6f * u;
+            int cell = 0;
+            Rect Cell(string name)
             {
-                float w = cw / opts.Length;
+                int col = cell / 4, row = cell % 4; cell++;
+                float cx = x0 + col * (colW + gap), cy = y0 + row * cellH;
+                Lbl(new Rect(cx, cy, colW, 4.4f * u), name, lbl);
+                return new Rect(cx, cy + 4.6f * u, colW, ctrlH);
+            }
+            int Choice(string name, int cur, string[] opts)
+            {
+                var r = Cell(name);
+                float w = r.width / opts.Length;
                 for (int i = 0; i < opts.Length; i++)
-                    if (B(new Rect(x + lw + i * w, y, w - u, rowH * 0.85f), opts[i], cur == i)) cur = i;
+                    if (B(new Rect(r.x + i * w, r.y, w - 0.8f * u, r.height), opts[i], cur == i)) cur = i;
                 return cur;
             }
-            Row("Música"); Settings.Music = Slider(new Rect(x + lw, y, cw, rowH * 0.85f), Settings.Music); y += rowH;
-            Row("Gráficos"); Settings.Quality = Choice(Settings.Quality, Settings.QualityNames); y += rowH;
-            Row("Quadros/s"); Settings.Fps = Choice(Settings.Fps == 30 ? 0 : 1, new[] { "30 (economia)", "60 (suave)" }) == 0 ? 30 : 60; y += rowH;
-            Row("Câmera"); Settings.CamMode = Choice(Settings.CamMode, Settings.CamNames); y += rowH;
-            Row("Turma"); Settings.CrewMode = Choice(Settings.CrewMode, Settings.CrewNames); y += rowH;
-            Row("Carreta"); Settings.TruckSpeed = Choice(Settings.TruckSpeed, Settings.TruckSpeedNames); y += rowH;
-            Row("Dirigir"); Settings.SafeDrive = Choice(Settings.SafeDrive ? 0 : 1, new[] { "Modo seguro (devagar)", "Livre" }) == 0; y += rowH;
-            Row("Sensibilidade"); Settings.Sensitivity = Mathf.Lerp(0.4f, 2f, Slider(new Rect(x + lw, y, cw, rowH * 0.85f), Mathf.InverseLerp(0.4f, 2f, Settings.Sensitivity))); y += rowH;
-            if (B(new Rect(W / 2 - 20 * u, y + u, 40 * u, 9 * u), "OK", true)) { Settings.Save(); game.ApplySettings(); page = back; }
-            // atualizações
+            Settings.Music = Slider(Cell("Música"), Settings.Music);
+            Settings.Quality = Choice("Gráficos", Settings.Quality, Settings.QualityNames);
+            Settings.Fps = Choice("Quadros por segundo", Settings.Fps == 30 ? 0 : 1, new[] { "30 (economia)", "60 (suave)" }) == 0 ? 30 : 60;
+            Settings.CamMode = Choice("Câmera", Settings.CamMode, Settings.CamNames);
+            Settings.CrewMode = Choice("Turma", Settings.CrewMode, Settings.CrewNames);
+            Settings.TruckSpeed = Choice("Velocidade da carreta", Settings.TruckSpeed, Settings.TruckSpeedNames);
+            Settings.SafeDrive = Choice("Dirigir", Settings.SafeDrive ? 0 : 1, new[] { "Modo seguro", "Livre" }) == 0;
+            var sr = Cell("Sensibilidade da câmera");
+            Settings.Sensitivity = Mathf.Lerp(0.4f, 2f, Slider(sr, Mathf.InverseLerp(0.4f, 2f, Settings.Sensitivity)));
+
+            float by = y0 + 4 * cellH + 1.5f * u, bh = 8.2f * u;
             var up = game.updater;
+            float okW = 34 * u, upW = 46 * u, tot = okW + (up != null ? upW + 3 * u : 0), bx = (W - tot) / 2;
+            if (B(new Rect(bx, by, okW, bh), "OK", true)) { Settings.Save(); game.ApplySettings(); page = back; }
             if (up != null)
             {
-                float ux = W / 2 + 24 * u, uy = y + u;
-                var ur = new Rect(ux, uy, 36 * u, 9 * u);
+                var ur = new Rect(bx + okW + 3 * u, by, upW, bh);
                 if (up.Busy)
                 {
                     GUI.color = new Color(0, 0, 0, 0.55f); GUI.DrawTexture(ur, rr);
@@ -424,14 +471,16 @@ namespace CarretaJoy
                     GUI.DrawTexture(new Rect(ur.x, ur.y, ur.width * Mathf.Clamp01(up.Progress), ur.height), rr);
                     GUI.color = Color.white;
                     var oldA = small.alignment; small.alignment = TextAnchor.MiddleCenter;
-                    GUI.Label(ur, up.Progress > 0 ? Mathf.RoundToInt(up.Progress * 100) + "%" : "...", small);
+                    Lbl(ur, up.Progress > 0 ? Mathf.RoundToInt(up.Progress * 100) + "%" : "...", small);
                     small.alignment = oldA;
                 }
                 else if (B(ur, up.Available ? "ATUALIZAR " + up.Latest : "Procurar versão nova", up.Available))
                 {
                     if (up.Available) up.DownloadAndInstall(); else up.Check();
                 }
-                GUI.Label(new Rect(W / 2 - 60 * u, uy + 9.5f * u, 120 * u, 8f * u), "versão " + Application.version + "   " + up.Status, small);
+                var oa = small.alignment; small.alignment = TextAnchor.UpperCenter;
+                Lbl(new Rect(W * 0.1f, by + bh + 1f * u, W * 0.8f, 7f * u), "versão " + Application.version + (string.IsNullOrEmpty(up.Status) ? "" : "  ·  " + up.Status), small);
+                small.alignment = oa;
             }
         }
 
@@ -450,15 +499,67 @@ namespace CarretaJoy
 
         void Pause(float W, float H)
         {
-            Title(W, 4 * u, "PAUSA", null);
-            float bw = 62 * u, bh = 9 * u, x = (W - bw) / 2, y = 20 * u, gap = 11f * u;
-            if (B(new Rect(x, y, bw, bh), "Continuar", true)) { page = Page.None; game.Resume(); }
-            if (B(new Rect(x, y + gap * 4, bw, bh), "Próxima música" + (game.MusicTitle != "" ? " (agora: " + game.MusicTitle + ")" : ""))) game.NextMusic();
-            if (B(new Rect(x, y + gap, bw, bh), "Trocar de personagem")) { cursor = game.PlayerIndex; Open(Page.Picker); }
-            if (B(new Rect(x, y + gap * 2, bw / 2 - u, bh), "Ajustes")) Open(Page.Settings);
-            if (B(new Rect(x + bw / 2 + u, y + gap * 2, bw / 2 - u, bh), game.TruckManual ? "Carreta: piloto auto" : "Recomeçar")) { if (game.TruckManual) game.TruckAuto(); else game.StartGame(); page = Page.None; game.Resume(); }
-            if (B(new Rect(x, y + gap * 3, bw / 2 - u, bh), "Combos")) Open(Page.Combos);
-            if (B(new Rect(x + bw / 2 + u, y + gap * 3, bw / 2 - u, bh), "Menu principal")) game.GoMenu();
+            Title(W, 3 * u, "PAUSA", null);
+            float bw = Mathf.Min(66 * u, W * 0.8f), bh = 7.6f * u, x = (W - bw) / 2, y = 17 * u, gap = 9.2f * u, half = bw / 2 - 0.6f * u;
+            if (B(new Rect(x, y, bw, bh * 1.1f), "Continuar", true)) { page = Page.None; game.Resume(); }
+            y += gap + u;
+            if (B(new Rect(x, y, bw, bh), "Trocar de personagem")) { cursor = game.PlayerIndex; Open(Page.Picker); }
+            y += gap;
+            if (B(new Rect(x, y, half, bh), "Ajustes")) Open(Page.Settings);
+            if (B(new Rect(x + half + 1.2f * u, y, half, bh), game.TruckManual ? "Carreta: piloto auto" : "Recomeçar")) { if (game.TruckManual) game.TruckAuto(); else game.StartGame(); page = Page.None; game.Resume(); }
+            y += gap;
+            if (B(new Rect(x, y, half, bh), "Combos")) Open(Page.Combos);
+            if (B(new Rect(x + half + 1.2f * u, y, half, bh), "Controles")) Open(Page.Controls);
+            y += gap;
+            if (B(new Rect(x, y, half, bh), "Próxima música")) game.NextMusic();
+            if (B(new Rect(x + half + 1.2f * u, y, half, bh), "Menu principal")) game.GoMenu();
+            y += gap;
+            if (B(new Rect(x, y, half, bh), game.IsNight ? "Mudar para o dia" : "Mudar para a noite")) { game.ToggleNight(); page = Page.None; game.Resume(); }
+            if (B(new Rect(x + half + 1.2f * u, y, half, bh), "Câmera: " + Settings.CamNames[Mathf.Clamp(Settings.CamMode, 0, Settings.CamNames.Length - 1)])) game.NextCamera();
+            if (game.MusicTitle != "")
+            {
+                var oa = small.alignment; small.alignment = TextAnchor.UpperCenter;
+                Lbl(new Rect(x, y + bh + 0.8f * u, bw, 5 * u), "♪ " + game.MusicTitle, small);
+                small.alignment = oa;
+            }
+        }
+
+        // ---------------- tela de controles (toque, teclado e controle) ----------------
+        void ControlsPage(float W, float H)
+        {
+            Title(W, 1 * u, "CONTROLES", "A tela mostra só o essencial; no teclado e no controle os botões somem");
+            float gap = 2 * u, colW = Mathf.Min((W - 6 * u - gap * 2) / 3, 40 * u), x0 = (W - (colW * 3 + gap * 2)) / 2, y0 = 21 * u;
+            float rowH = 5.6f * u, headH = 6 * u;
+            void Col(int i, string head, Color hc, (string k, string v)[] rows)
+            {
+                float cx = x0 + i * (colW + gap);
+                GUI.DrawTexture(new Rect(cx, y0, colW, headH), rr, ScaleMode.StretchToFill, true, 0, hc, 0, 1.6f * u);
+                var oa = lbl.alignment; lbl.alignment = TextAnchor.MiddleCenter;
+                Lbl(new Rect(cx, y0, colW, headH), head, lbl); lbl.alignment = oa;
+                for (int r = 0; r < rows.Length; r++)
+                {
+                    float cy = y0 + headH + 1.2f * u + r * rowH;
+                    GUI.DrawTexture(new Rect(cx, cy, colW, rowH - 0.7f * u), rr, ScaleMode.StretchToFill, true, 0, new Color(0.25f, 0.12f, 0.4f, 0.85f), 0, 1.2f * u);
+                    GUI.color = new Color(1f, 0.85f, 0.2f);
+                    Lbl(new Rect(cx + 1.2f * u, cy, colW * 0.40f, rowH - 0.7f * u), rows[r].k, lbl);
+                    GUI.color = Color.white;
+                    Lbl(new Rect(cx + colW * 0.42f, cy, colW * 0.57f, rowH - 0.7f * u), rows[r].v, lbl);
+                }
+            }
+            Col(0, "TOQUE", new Color(0.2f, 0.55f, 0.95f, 0.9f), new[] {
+                ("Joystick", "mover (lado esquerdo)"), ("Arrastar", "girar a câmera (direita)"), ("PULAR", "pular"),
+                ("CORRER", "alterna correr/andar"), ("MANOBRAS", "abre manobras e dança"), ("SUBIR/DIRIGIR", "aparecem perto da carreta"),
+                ("II", "pausa, troca, câmera, noite"), ("Mapa", "toque para ampliar") });
+            Col(1, "TECLADO", new Color(0.15f, 0.7f, 0.4f, 0.9f), new[] {
+                ("WASD / setas", "mover"), ("Mouse", "câmera (botão direito)"), ("Espaço", "pular"), ("Shift", "correr / andar"),
+                ("Q  E  R", "mortal, flip, pirueta"), ("Z  X  T", "rolar, deslizar, ninja"), ("G  F  V", "dançar, subir, dirigir"),
+                ("C  N  Tab  Esc", "câmera, noite, trocar, pausa") });
+            Col(2, "CONTROLE", new Color(0.95f, 0.35f, 0.6f, 0.9f), new[] {
+                ("Analógicos", "mover / câmera"), ("A", "pular"), ("B", "dançar / subir / buzina"), ("X  Y", "mortal, flip"),
+                ("RB", "correr / andar"), ("LB + A B X Y", "rolar, deslizar, pirueta, ninja"), ("D-pad", "↑dançar ↓dirigir ←câmera →trocar"),
+                ("Start / Select", "pausa / dia e noite") });
+            float bw = 40 * u, bh = 8 * u;
+            if (B(new Rect((W - bw) / 2, H - bh - 2.5f * u, bw, bh), "Voltar")) page = back;
         }
     }
 }

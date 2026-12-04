@@ -463,7 +463,8 @@ namespace CarretaJoy
             if (GroundHeight != null) next.y = Ground(next);
             // bate em prédios: confere o corpo da carreta na posição nova (acima do meio-fio)
             var half = new Vector3(HalfWidth * 0.94f, 1.1f, LENGTH / 2f * 0.96f);
-            if (Physics.CheckBox(next + Vector3.up * 2.0f, half, rot, 1 << 0, QueryTriggerInteraction.Ignore))
+            bool carHit = dt > 0 && speed > 0 && CarInBox(next + Vector3.up * 1.0f, new Vector3(HalfWidth + 0.2f, 0.7f, LENGTH / 2f), rot);
+            if (carHit || Physics.CheckBox(next + Vector3.up * 2.0f, half, rot, 1 << 0, QueryTriggerInteraction.Ignore))
             {
                 // tenta girar no lugar sem avançar antes de frear suave (evita tranco oscilando)
                 Vector3 stay = transform.position;
@@ -558,6 +559,7 @@ namespace CarretaJoy
                 if (!ignorePlayer && dp > 35f && dp < 120f) want = 0;
                 else if (!ignorePlayer && dp > 20f && dp < 120f) want = Mathf.Min(want, 1.4f);
                 if (!ignorePlayer && BlockedAhead(player)) want = 0;          // não atropela ninguém
+                if (CarAhead()) want = 0;                                      // nem bate nos carros do trânsito
                 float ahead = Mathf.Repeat(nextStop - dist, total);
                 if (ahead < 25f) want = Mathf.Min(want, 1.5f + ahead * 0.4f);
                 if (ahead < 0.5f || ahead > total - 1f)
@@ -596,6 +598,35 @@ namespace CarretaJoy
         {
             var lp = transform.InverseTransformPoint(p);
             return Mathf.Abs(lp.x) < HalfWidth + 0.8f && lp.z > LENGTH / 2f - 0.5f && lp.z < LENGTH / 2f + 4f && lp.y < 2f;
+        }
+
+        static readonly Collider[] carHits = new Collider[16];
+
+        /// <summary>Tem algum carro do trânsito dentro da caixa (mundo)? Usado para a carreta nunca bater neles.</summary>
+        public static bool CarInBox(Vector3 center, Vector3 half, Quaternion rot)
+        {
+            int n = Physics.OverlapBoxNonAlloc(center, half, carHits, rot, 1 << 2, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++) if (carHits[i] != null && carHits[i].name == "Carro") return true;
+            return false;
+        }
+
+        /// <summary>Há carro à frente no corredor da carreta (largura do corpo + folga, distância que cresce com a velocidade)?</summary>
+        bool CarAhead()
+        {
+            Physics.SyncTransforms();
+            float d = 3.5f + Mathf.Max(0f, speed) * 1.2f;
+            var rot = transform.rotation;
+            var c = transform.position + transform.forward * (LENGTH / 2f + d / 2f - 0.5f) + Vector3.up * 1.0f;
+            return CarInBox(c, new Vector3(HalfWidth + 0.5f, 0.7f, d / 2f), rot);
+        }
+
+        /// <summary>Corpo da carreta dentro (ou muito perto) do corredor à frente de um carro?</summary>
+        public bool BodyNear(Vector3 carPos, Vector3 fwd, Vector3 right, float carLen, float look, float halfW)
+        {
+            for (float s = 0f; s <= look; s += 1.0f)
+                for (int k = -1; k <= 1; k++)
+                    if (DistanceTo(carPos + fwd * (carLen / 2f + s) + right * (k * halfW)) < 0.6f) return true;
+            return false;
         }
 
         public float DistanceTo(Vector3 p)

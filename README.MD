@@ -2,7 +2,7 @@
 
 Jogo 3D para Android feito em **Unity 6** (URP), com gráficos melhores. Package name unificado: `com.familia.carretajoy` (permite atualização in-place do app antigo).
 
-## Versão atual: **v0.10.42**
+## Versão atual: **v0.10.43**
 
 ### Principais recursos
 
@@ -31,6 +31,7 @@ Jogo 3D para Android feito em **Unity 6** (URP), com gráficos melhores. Package
 
 | Versão | Mudanças principais |
 |--------|---------------------|
+| **0.10.43** | Carreta não bate mais nos carros do trânsito (freio por varredura do corpo todo e carros também cedem); **controles refeitos**: poucos botões na tela (correr/andar num só, dança dentro de MANOBRAS, câmera e noite na pausa), botões somem com teclado/controle e aparece uma faixa de dicas contextual, LB+A/B/X/Y como combinação no controle; **menu refeito** com texto que sempre cabe, ajustes em duas colunas, nova tela Controles e pausa com dia/noite e câmera. |
 | **0.10.42** | Personagens não afundam mais no chão durante as **danças** (correção em tempo real da altura dos pés) e **controles de tela modernizados** (botões de vidro com anel colorido, joystick em anel translúcido). |
 | **0.10.41** | Corrigidos pés virando e corpo distorcendo durante a **corrida**: criados Avatares T-pose puros com `BindPose` real em `Assets/AnimAvatars/` (fora de `Resources/`, 0 bytes no APK) aplicados via `CopyFromOther` em `Run`/`Walk`/`Flip`/`RunToFlip`/`Gangnam`/`Livres` (impedindo o Unity de gerar o Avatar da corrida a partir do Frame 0 com joelho esquerdo a `-132,8°` e tronco torcido), suavizada a torção exagerada de tronco/cabeça em `Run.fbx`, zeradas curvas residuais `Twist In-Out` / `Foot In-Out` em `ImportRules.cs` e adicionada trava de CI para ângulo dos pés durante a corrida |
 | **0.10.40** | Revisão estrutural completa dos esqueletos de todos os 9 personagens: cabeças e colunas endireitadas (`Chapolin 26°→0°`, `Arthur 21°→0°`, `Afonso`, etc.), joelhos centralizados no eixo real das pernas (`Chaves`, `Fofão`, `Máscara`, `Aranha`, `Capitão`, `Hulk`), pés adiantados/flutuantes alinhados lado a lado em `Z=0` (`Aranha 10 cm→0`, `Capitão 8,7 cm→0` + tornozelo nivelado + `LeftToeBase` horizontal, `Hulk 5,5 cm→0`, `Chapolin` sem `hipYaw`, `Fofão`, `Máscara`), braços/ombros simetrizados (`Chapolin` cotovelo direito + pesos reajustados, `Afonso` ombros alinhados), `footPitch` padronizado em `34,7°`, pesos cruzados limpos e helper bones `headfront`/`Bone_045-046` removidos |
