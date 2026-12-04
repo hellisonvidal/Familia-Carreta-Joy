@@ -1,34 +1,24 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
 namespace CarretaJoy.EditorTools
 {
     /// <summary>
-    /// Valida avatares Humanoid dos 9 personagens: bones obrigatórios, roll, T-pose, escala.
+    /// Valida avatares Humanoid dos 9 personagens: bones obrigatórios, direção dos pés em world-space, altura e escala.
     /// Menu: Carreta Joy > Validar Avatares Humanoid
     /// </summary>
     public static class ValidateHumanoidAvatars
     {
-        static readonly string[] RequiredBones = {
-            "Hips", "Spine", "Spine1", "Spine2", "Neck", "Head",
-            "LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand", "LeftHandThumb1", "LeftHandThumb2", "LeftHandThumb3",
-            "LeftHandIndex1", "LeftHandIndex2", "LeftHandIndex3",
-            "LeftHandMiddle1", "LeftHandMiddle2", "LeftHandMiddle3",
-            "LeftHandRing1", "LeftHandRing2", "LeftHandRing3",
-            "LeftHandPinky1", "LeftHandPinky2", "LeftHandPinky3",
-            "RightShoulder", "RightArm", "RightForeArm", "RightHand", "RightHandThumb1", "RightHandThumb2", "RightHandThumb3",
-            "RightHandIndex1", "RightHandIndex2", "RightHandIndex3",
-            "RightHandMiddle1", "RightHandMiddle2", "RightHandMiddle3",
-            "RightHandRing1", "RightHandRing2", "RightHandRing3",
-            "RightHandPinky1", "RightHandPinky2", "RightHandPinky3",
-            "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToes",
-            "RightUpLeg", "RightLeg", "RightFoot", "RightToes"
+        static readonly HumanBodyBones[] CoreBones = {
+            HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.Neck, HumanBodyBones.Head,
+            HumanBodyBones.LeftShoulder, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand,
+            HumanBodyBones.RightShoulder, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand,
+            HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes,
+            HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.RightToes
         };
-
-        static readonly string[] LegBones = { "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToes", "RightUpLeg", "RightLeg", "RightFoot", "RightToes" };
 
         [MenuItem("Carreta Joy/Validar Avatares Humanoid")]
         public static void Validate()
@@ -49,21 +39,15 @@ namespace CarretaJoy.EditorTools
             foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { charsDir }))
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
-                if (!path.EndsWith(".fbx")) continue;
+                if (!path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase)) continue;
 
                 var modelName = Path.GetFileNameWithoutExtension(path);
                 var issues = ValidateModel(path, modelName);
                 totalIssues += issues.Count;
 
                 report.AppendLine($"--- {modelName} ({path}) ---");
-                if (issues.Count == 0)
-                {
-                    report.AppendLine("  OK");
-                }
-                else
-                {
-                    foreach (var iss in issues) report.AppendLine("  " + iss);
-                }
+                if (issues.Count == 0) report.AppendLine("  OK");
+                else foreach (var iss in issues) report.AppendLine("  " + iss);
                 report.AppendLine();
             }
 
@@ -78,8 +62,6 @@ namespace CarretaJoy.EditorTools
         static List<string> ValidateModel(string path, string modelName)
         {
             var issues = new List<string>();
-
-            // 1. Importar/Reimportar para garantir avatar atualizado
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
 
             var mi = AssetImporter.GetAtPath(path) as ModelImporter;
@@ -89,15 +71,13 @@ namespace CarretaJoy.EditorTools
                 return issues;
             }
 
-            // 2. Verificar se avatar foi gerado
             var avatar = AssetDatabase.LoadAssetAtPath<Avatar>(path);
             if (avatar == null || !avatar.isValid || !avatar.isHuman)
             {
-                issues.Add("Avatar não gerado ou inválido (isValid=" + (avatar?.isValid) + ", isHuman=" + (avatar?.isHuman) + ")");
+                issues.Add($"Avatar inválido (isValid={avatar?.isValid}, isHuman={avatar?.isHuman})");
                 return issues;
             }
 
-            // 3. Carregar o modelo e inspecionar bones
             var go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (go == null)
             {
@@ -105,89 +85,69 @@ namespace CarretaJoy.EditorTools
                 return issues;
             }
 
-            var animator = go.GetComponentInChildren<Animator>();
-            if (animator == null || animator.avatar == null)
+            var inst = UnityEngine.Object.Instantiate(go);
+            inst.hideFlags = HideFlags.HideAndDontSave;
+            inst.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            inst.transform.localScale = Vector3.one;
+
+            try
             {
-                issues.Add("Sem Animator ou Avatar no modelo");
-                return issues;
-            }
-
-            // 4. Verificar mapeamento dos bones obrigatórios
-            var missingBones = new List<string>();
-            var wrongRotation = new List<string>();
-
-            foreach (HumanBodyBones hb in System.Enum.GetValues(typeof(HumanBodyBones)))
-            {
-                if (hb == HumanBodyBones.LastBone) continue;
-                string muscleName = HumanTrait.BoneName[(int)hb];
-                if (string.IsNullOrEmpty(muscleName)) continue;
-
-                var bone = animator.GetBoneTransform(hb);
-                if (bone == null)
+                var animator = inst.GetComponentInChildren<Animator>();
+                if (animator == null || animator.avatar == null)
                 {
-                    missingBones.Add(muscleName);
+                    issues.Add("Sem Animator ou Avatar no modelo");
+                    return issues;
                 }
-                else
+
+                var missingBones = new List<string>();
+                foreach (var hb in CoreBones)
                 {
-                    // Checar roll dos ossos da perna (aproximado: eixo Y do osso deve apontar para frente/baixo)
-                    if (LegBones.Contains(muscleName))
-                    {
-                        var localRot = bone.localRotation;
-                        // Heurística: se o osso tem rotação local extrema no X/Z, roll pode estar errado
-                        if (Mathf.Abs(localRot.eulerAngles.x) > 45f || Mathf.Abs(localRot.eulerAngles.z) > 45f)
-                        {
-                            wrongRotation.Add($"{muscleName} (localRot={localRot.eulerAngles})");
-                        }
-                    }
+                    if (animator.GetBoneTransform(hb) == null)
+                        missingBones.Add(HumanTrait.BoneName[(int)hb]);
                 }
+                if (missingBones.Count > 0)
+                    issues.Add($"Bones obrigatórios faltando ({missingBones.Count}): {string.Join(", ", missingBones)}");
+
+                var lUp = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+                var rUp = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+                var lFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                var rFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+                var lToes = animator.GetBoneTransform(HumanBodyBones.LeftToes);
+                var rToes = animator.GetBoneTransform(HumanBodyBones.RightToes);
+                var head = animator.GetBoneTransform(HumanBodyBones.Head);
+
+                if (lUp != null && rUp != null && lFoot != null && rFoot != null && lToes != null && rToes != null)
+                {
+                    Vector3 rightAxis = rUp.position - lUp.position;
+                    rightAxis.y = 0f;
+                    Vector3 bodyFwd = Vector3.Cross(rightAxis.normalized, Vector3.up).normalized;
+
+                    Vector3 lf = lToes.position - lFoot.position; lf.y = 0f;
+                    Vector3 rf = rToes.position - rFoot.position; rf.y = 0f;
+                    float lDot = lf.sqrMagnitude > 1e-6f ? Vector3.Dot(lf.normalized, bodyFwd) : 0f;
+                    float rDot = rf.sqrMagnitude > 1e-6f ? Vector3.Dot(rf.normalized, bodyFwd) : 0f;
+
+                    if (lDot < 0.5f) issues.Add($"LeftFoot virado em world-space (dot={lDot:F2})");
+                    if (rDot < 0.5f) issues.Add($"RightFoot virado em world-space (dot={rDot:F2})");
+
+                    float footYDiff = Mathf.Abs(lFoot.position.y - rFoot.position.y);
+                    if (footYDiff > 0.04f)
+                        issues.Add($"Pés muito desnivelados: LeftFoot.y={lFoot.position.y:F3} RightFoot.y={rFoot.position.y:F3} (diff={footYDiff:F3}m)");
+                }
+
+                if (head != null && lFoot != null)
+                {
+                    float height = head.position.y - lFoot.position.y;
+                    if (height < 0.45f || height > 2.5f)
+                        issues.Add($"Altura anômala (foot->head): {height:F2}m");
+                }
+
+                if (go.transform.localScale != Vector3.one)
+                    issues.Add($"Scale do root não é (1,1,1): {go.transform.localScale}");
             }
-
-            if (missingBones.Count > 0)
-                issues.Add($"Bones faltando ({missingBones.Count}): {string.Join(", ", missingBones)}");
-
-            if (wrongRotation.Count > 0)
-                issues.Add($"Possível roll errado nas pernas: {string.Join("; ", wrongRotation)}");
-
-            // 5. Verificar T-pose: pés no Y=0, braços esticados, pernas paralelas
-            var leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
-            var rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
-            var leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
-            var rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
-            var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
-            var head = animator.GetBoneTransform(HumanBodyBones.Head);
-
-            if (leftFoot != null && rightFoot != null)
+            finally
             {
-                float footYDiff = Mathf.Abs(leftFoot.position.y - rightFoot.position.y);
-                if (footYDiff > 0.02f) // 2cm de diferença
-                    issues.Add($"Pés desnivelados no T-pose: LeftFoot.y={leftFoot.position.y:F3} RightFoot.y={rightFoot.position.y:F3} (diff={footYDiff:F3})");
-            }
-
-            if (hips != null && head != null)
-            {
-                float height = head.position.y - hips.position.y;
-                if (height < 1.0f || height > 2.5f)
-                    issues.Add($"Altura estranha (hips->head): {height:F2}m");
-            }
-
-            // 6. Verificar escala
-            if (go.transform.localScale != Vector3.one)
-                issues.Add($"Scale do root não é (1,1,1): {go.transform.localScale}");
-
-            // 7. Verificar se há bones extras não mapeados (comum em modelos Mixamo)
-            var allBones = go.GetComponentsInChildren<Transform>().Where(t => t.GetComponent<SkinnedMeshRenderer>() == null).ToList();
-            var mappedBones = new HashSet<Transform>();
-            foreach (HumanBodyBones hb in System.Enum.GetValues(typeof(HumanBodyBones)))
-            {
-                if (hb == HumanBodyBones.LastBone) continue;
-                var b = animator.GetBoneTransform(hb);
-                if (b != null) mappedBones.Add(b);
-            }
-            var unmapped = allBones.Where(b => !mappedBones.Contains(b) && b.childCount > 0).ToList();
-            if (unmapped.Count > 0)
-            {
-                var names = unmapped.Select(b => b.name).Take(10);
-                issues.Add($"Bones não mapeados no Humanoid (podem causar deformação): {string.Join(", ", names)}{(unmapped.Count > 10 ? "..." : "")}");
+                UnityEngine.Object.DestroyImmediate(inst);
             }
 
             return issues;

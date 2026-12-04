@@ -1,17 +1,19 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
 
 namespace CarretaJoy.EditorTools
 {
     /// <summary>
-    /// Diagnóstico PROFUNDO de esqueletos: T-pose, rotações, mapeamento Humanoid.
+    /// Diagnóstico real (world-space + HumanPoseHandler + PlayableGraph retargeting) dos 9 personagens,
+    /// das pessoas da cidade e das animações Humanoid.
     /// Menu: Carreta Joy > Diagnosticar Esqueletos Completo
-    /// RODA NO CI (log detalhado no build).
-    /// Foco: pé esquerdo virado, pernas tortas, corpo torcido.
+    /// RODA NO CI (retorna quantidade de erros críticos; Builder.Setup aborta se > 0).
     /// Compatível com Unity 6 (6000.3.28f1).
     /// </summary>
     public static class DiagnoseCharacterBones
@@ -20,506 +22,314 @@ namespace CarretaJoy.EditorTools
             "Arthur", "Afonso", "Chaves", "Fofao", "Chapolin", "Mascara", "Aranha", "Capitao", "Hulk"
         };
 
-        // Nomes Humanoid padrão (strings) - compatíveis com qualquer versão Unity
-        static readonly string[] LegBoneNames = {
-            "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "LeftToes",
-            "RightUpperLeg", "RightLowerLeg", "RightFoot", "RightToes"
+        static readonly HumanBodyBones[] CoreRequiredBones = {
+            HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.Neck, HumanBodyBones.Head,
+            HumanBodyBones.LeftShoulder, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand,
+            HumanBodyBones.RightShoulder, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand,
+            HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes,
+            HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.RightToes
         };
 
-        static readonly string[] SpineBoneNames = {
-            "Hips", "Spine", "Chest", "UpperChest", "Neck", "Head"
-        };
-
-        static readonly string[] ArmBoneNames = {
-            "LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
-            "RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand"
-        };
-
-        // Mapeamento string -> HumanBodyBones enum (Unity 6)
-        static readonly Dictionary<string, HumanBodyBones> BoneNameToEnum = new Dictionary<string, HumanBodyBones>
-        {
-            { "Hips", HumanBodyBones.Hips },
-            { "Spine", HumanBodyBones.Spine },
-            { "Chest", HumanBodyBones.Chest },
-            { "UpperChest", HumanBodyBones.UpperChest },
-            { "Neck", HumanBodyBones.Neck },
-            { "Head", HumanBodyBones.Head },
-            { "LeftShoulder", HumanBodyBones.LeftShoulder },
-            { "LeftUpperArm", HumanBodyBones.LeftUpperArm },
-            { "LeftLowerArm", HumanBodyBones.LeftLowerArm },
-            { "LeftHand", HumanBodyBones.LeftHand },
-            { "RightShoulder", HumanBodyBones.RightShoulder },
-            { "RightUpperArm", HumanBodyBones.RightUpperArm },
-            { "RightLowerArm", HumanBodyBones.RightLowerArm },
-            { "RightHand", HumanBodyBones.RightHand },
-            { "LeftUpperLeg", HumanBodyBones.LeftUpperLeg },
-            { "LeftLowerLeg", HumanBodyBones.LeftLowerLeg },
-            { "LeftFoot", HumanBodyBones.LeftFoot },
-            { "LeftToes", HumanBodyBones.LeftToes },
-            { "RightUpperLeg", HumanBodyBones.RightUpperLeg },
-            { "RightLowerLeg", HumanBodyBones.RightLowerLeg },
-            { "RightFoot", HumanBodyBones.RightFoot },
-            { "RightToes", HumanBodyBones.RightToes },
-            // Dedos (opcionais)
-            { "LeftHandThumb1", HumanBodyBones.LeftThumbProximal },
-            { "LeftHandThumb2", HumanBodyBones.LeftThumbIntermediate },
-            { "LeftHandThumb3", HumanBodyBones.LeftThumbDistal },
-            { "LeftHandIndex1", HumanBodyBones.LeftIndexProximal },
-            { "LeftHandIndex2", HumanBodyBones.LeftIndexIntermediate },
-            { "LeftHandIndex3", HumanBodyBones.LeftIndexDistal },
-            { "LeftHandMiddle1", HumanBodyBones.LeftMiddleProximal },
-            { "LeftHandMiddle2", HumanBodyBones.LeftMiddleIntermediate },
-            { "LeftHandMiddle3", HumanBodyBones.LeftMiddleDistal },
-            { "LeftHandRing1", HumanBodyBones.LeftRingProximal },
-            { "LeftHandRing2", HumanBodyBones.LeftRingIntermediate },
-            { "LeftHandRing3", HumanBodyBones.LeftRingDistal },
-            { "LeftHandPinky1", HumanBodyBones.LeftLittleProximal },
-            { "LeftHandPinky2", HumanBodyBones.LeftLittleIntermediate },
-            { "LeftHandPinky3", HumanBodyBones.LeftLittleDistal },
-            { "RightHandThumb1", HumanBodyBones.RightThumbProximal },
-            { "RightHandThumb2", HumanBodyBones.RightThumbIntermediate },
-            { "RightHandThumb3", HumanBodyBones.RightThumbDistal },
-            { "RightHandIndex1", HumanBodyBones.RightIndexProximal },
-            { "RightHandIndex2", HumanBodyBones.RightIndexIntermediate },
-            { "RightHandIndex3", HumanBodyBones.RightIndexDistal },
-            { "RightHandMiddle1", HumanBodyBones.RightMiddleProximal },
-            { "RightHandMiddle2", HumanBodyBones.RightMiddleIntermediate },
-            { "RightHandMiddle3", HumanBodyBones.RightMiddleDistal },
-            { "RightHandRing1", HumanBodyBones.RightRingProximal },
-            { "RightHandRing2", HumanBodyBones.RightRingIntermediate },
-            { "RightHandRing3", HumanBodyBones.RightRingDistal },
-            { "RightHandPinky1", HumanBodyBones.RightLittleProximal },
-            { "RightHandPinky2", HumanBodyBones.RightLittleIntermediate },
-            { "RightHandPinky3", HumanBodyBones.RightLittleDistal },
+        static readonly string[] TestClipPaths = {
+            "Assets/Resources/Animations/Idle.fbx",
+            "Assets/Resources/Animations/Walk.fbx",
+            "Assets/Resources/Animations/Run.fbx",
+            "Assets/Resources/Animations/Livres/Agachado_Loop.fbx",
+            "Assets/Resources/Animations/Danca_Gangnam.fbx"
         };
 
         [MenuItem("Carreta Joy/Diagnosticar Esqueletos Completo")]
         public static void Diagnose()
         {
             var report = new StringBuilder();
-            report.AppendLine("=== DIAGNÓSTICO PROFUNDO DE ESQUELETOS - 9 PERSONAGENS ===");
-            report.AppendLine("Foco: pé esquerdo virado, pernas tortas, corpo torcido, mapeamento Humanoid");
-            report.AppendLine();
+            int critical = RunDiagnosis(report, verbose: true);
+            string outPath = "Assets/SkeletonDiagnosisReport.txt";
+            File.WriteAllText(outPath, report.ToString());
+            AssetDatabase.Refresh();
+            Debug.Log($"[SkeletonDiagnosis] Concluído. {critical} erro(s) crítico(s). Relatório: {outPath}\n{report}");
+            EditorUtility.RevealInFinder(outPath);
+        }
 
-            int totalIssues = 0;
+        /// <summary>
+        /// Versão para CI: valida todos os 9 personagens (world-space, neutral HumanPose, retargeting de animações),
+        /// pessoas e todos os FBXs de animação. Retorna o total de erros críticos.
+        /// </summary>
+        public static int LogDiagnosisToConsole()
+        {
+            var report = new StringBuilder();
+            int critical = RunDiagnosis(report, verbose: false);
+            Debug.Log(report.ToString());
+            return critical;
+        }
+
+        static int RunDiagnosis(StringBuilder report, bool verbose)
+        {
+            report.AppendLine("=== [SkeletonDiagnosis] VALIDAÇÃO REAL (WORLD-SPACE + HUMANPOSE + RETARGETING) ===");
+            int totalCritical = 0;
+
+            var testClips = new List<(string name, AnimationClip clip)>();
+            foreach (var p in TestClipPaths)
+            {
+                var clip = LoadFirstClip(p);
+                if (clip != null) testClips.Add((Path.GetFileNameWithoutExtension(p), clip));
+            }
 
             foreach (var charName in Characters)
             {
                 string fbxPath = $"Assets/Resources/Characters/{charName}/{charName}.fbx";
                 if (!File.Exists(fbxPath))
                 {
-                    report.AppendLine($"--- {charName} ---");
-                    report.AppendLine($"  FBX NÃO ENCONTRADO: {fbxPath}");
-                    report.AppendLine();
+                    report.AppendLine($"[SkeletonDiagnosis] ERRO {charName}: FBX não encontrado em {fbxPath}");
+                    totalCritical++;
                     continue;
                 }
-
-                AssetDatabase.ImportAsset(fbxPath, ImportAssetOptions.ForceUpdate);
 
                 var go = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
                 if (go == null)
                 {
-                    report.AppendLine($"--- {charName} ---");
-                    report.AppendLine($"  Falha ao carregar GameObject");
-                    report.AppendLine();
+                    report.AppendLine($"[SkeletonDiagnosis] ERRO {charName}: Falha ao carregar GameObject");
+                    totalCritical++;
                     continue;
                 }
 
                 var issues = new List<string>();
-                report.AppendLine($"=== {charName} ({fbxPath}) ===");
+                var notes = new List<string>();
 
-                // 1. HIERARQUIA COMPLETA COM POS/ROT/SCALE
-                var allTransforms = go.GetComponentsInChildren<Transform>();
-                var bones = allTransforms
-                    .Where(t => t.GetComponent<SkinnedMeshRenderer>() == null)
-                    .OrderBy(t => GetHierarchyPath(t))
-                    .ToList();
+                var inst = UnityEngine.Object.Instantiate(go);
+                inst.hideFlags = HideFlags.HideAndDontSave;
+                inst.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                inst.transform.localScale = Vector3.one;
 
-                report.AppendLine($"\n--- HIERARQUIA ({bones.Count} bones) ---");
-                foreach (var b in bones)
+                try
                 {
-                    string path = GetHierarchyPath(b);
-                    var rot = b.localRotation.eulerAngles;
-                    var pos = b.localPosition;
-                    var scale = b.localScale;
-                    string flags = "";
-                    if (Mathf.Abs(rot.x) > 10 || Mathf.Abs(rot.z) > 10) flags += " ⚠ROT_XZ";
-                    if (Mathf.Abs(pos.x) > 0.5f || Mathf.Abs(pos.z) > 0.5f) flags += " ⚠POS_XZ";
-                    if (scale != Vector3.one) flags += $" ⚠SCALE({scale.x:F2},{scale.y:F2},{scale.z:F2})";
-                    report.AppendLine($"  {path,-45} pos=({pos.x:F3},{pos.y:F3},{pos.z:F3}) rot=({rot.x:F1},{rot.y:F1},{rot.z:F1}){flags}");
-                }
-
-                // 2. VERIFICAÇÃO T-POSE
-                var mi = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
-                if (mi != null && mi.animationType == ModelImporterAnimationType.Human)
-                {
-                    var animator = go.GetComponentInChildren<Animator>();
-                    if (animator != null && animator.avatar != null && animator.avatar.isValid && animator.avatar.isHuman)
+                    var animator = inst.GetComponentInChildren<Animator>();
+                    if (animator == null || animator.avatar == null || !animator.avatar.isValid || !animator.avatar.isHuman)
                     {
-                        report.AppendLine("\n--- T-POSE: PÉS (LeftFoot vs RightFoot) ---");
-                        CheckFootAlignment(animator, report, issues, charName);
-
-                        report.AppendLine("\n--- T-POSE: PERNAS (UpperLeg/LowerLeg alinhamento) ---");
-                        CheckLegAlignment(animator, report, issues, charName);
-
-                        report.AppendLine("\n--- T-POSE: COLUNA/OMBROS (corpo torcido) ---");
-                        CheckSpineAlignment(animator, report, issues, charName);
-
-                        report.AppendLine("\n--- T-POSE: BRAÇOS ---");
-                        CheckArmAlignment(animator, report, issues, charName);
-
-                        report.AppendLine("\n--- MAPEAMENTO HUMANOID COMPLETO ---");
-                        CheckHumanoidMapping(animator, report, issues, charName);
+                        issues.Add("Avatar Humanoid inválido ou ausente");
                     }
                     else
                     {
-                        issues.Add("Avatar Humanoid inválido ou não gerado");
-                        report.AppendLine("  Avatar Humanoid: INVÁLIDO");
+                        // 1. Verificar 21 bones obrigatórios (incluindo LeftToes/RightToes)
+                        var missing = new List<string>();
+                        foreach (var hb in CoreRequiredBones)
+                        {
+                            if (animator.GetBoneTransform(hb) == null)
+                                missing.Add(HumanTrait.BoneName[(int)hb]);
+                        }
+                        if (missing.Count > 0)
+                            issues.Add($"Bones faltando: {string.Join(",", missing)}");
+
+                        // 2. Verificar T-pose rest em world-space
+                        CheckWorldPose(animator, "Rest", expectForwardZ: true, minFootDot: 0.5f, issues, notes);
+
+                        // 3. Teste real do HumanPoseHandler (round-trip da T-pose pelo Avatar detecta inversão de preQ/postQ!)
+                        try
+                        {
+                            var handler = new HumanPoseHandler(animator.avatar, inst.transform);
+                            var pose = new HumanPose();
+                            handler.GetHumanPose(ref pose);
+                            if (pose.muscles != null && pose.muscles.Length > 0)
+                            {
+                                handler.SetHumanPose(ref pose);
+                                CheckWorldPose(animator, "HumanPoseRT", expectForwardZ: false, minFootDot: 0.45f, issues, notes);
+                            }
+                            handler.Dispose();
+                        }
+                        catch (Exception ex)
+                        {
+                            issues.Add($"HumanPoseHandler falhou: {ex.Message}");
+                        }
+
+                        // 4. Teste real de retargeting via PlayableGraph nas animações principais
+                        animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                        animator.applyRootMotion = false;
+                        foreach (var (clipName, clip) in testClips)
+                        {
+                            var (avgL, avgR) = SampleClipFootAlignment(animator, clip, 5);
+                            notes.Add($"{clipName}(L={avgL:F2},R={avgR:F2})");
+                            // Idle precisa apontar claramente para frente; Walk/Run/Agachado positivos; Gangnam (base aberta) nunca para trás
+                            float thresh = clipName == "Idle" ? 0.35f : clipName == "Danca_Gangnam" ? -0.25f : 0.15f;
+                            if (avgL < thresh || avgR < thresh)
+                                issues.Add($"Retarget {clipName} pés tortos/invertidos (avgL={avgL:F2}, avgR={avgR:F2})");
+                        }
+
+                        if (verbose)
+                        {
+                            AppendBoneSummary(animator, report);
+                        }
                     }
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(inst);
                 }
 
                 if (issues.Count > 0)
                 {
-                    report.AppendLine($"\n  ⚠ PROBLEMAS ENCONTRADOS ({issues.Count}):");
-                    foreach (var iss in issues) report.AppendLine($"    - {iss}");
-                    totalIssues += issues.Count;
+                    totalCritical += issues.Count;
+                    string line = $"[SkeletonDiagnosis] ERRO {charName}: {string.Join(" | ", issues)}  [{string.Join(" ", notes)}]";
+                    report.AppendLine(line);
+                    Debug.LogError(line);
                 }
                 else
                 {
-                    report.AppendLine("\n  ✓ SEM PROBLEMAS DETECTADOS");
+                    report.AppendLine($"[SkeletonDiagnosis] OK   {charName}: {string.Join(" ", notes)}");
                 }
-
-                report.AppendLine("\n" + new string('=', 80) + "\n");
             }
 
-            report.AppendLine($"=== RESUMO: {totalIssues} problemas totais em {Characters.Length} personagens ===");
-
-            string outPath = "Assets/SkeletonDiagnosisReport.txt";
-            File.WriteAllText(outPath, report.ToString());
-            AssetDatabase.Refresh();
-            Debug.Log($"[SkeletonDiagnosis] Concluído. {totalIssues} problemas. Relatório: {outPath}\n{report}");
-            EditorUtility.RevealInFinder(outPath);
-        }
-
-        // ---------- VERIFICAÇÕES ESPECÍFICAS ----------
-
-        static void CheckFootAlignment(Animator animator, StringBuilder report, List<string> issues, string charName)
-        {
-            var leftFoot = GetBoneSafe(animator, "LeftFoot");
-            var rightFoot = GetBoneSafe(animator, "RightFoot");
-            var leftToes = GetBoneSafe(animator, "LeftToes");
-            var rightToes = GetBoneSafe(animator, "RightToes");
-            var leftLowerLeg = GetBoneSafe(animator, "LeftLowerLeg");
-            var rightLowerLeg = GetBoneSafe(animator, "RightLowerLeg");
-
-            if (leftFoot != null && rightFoot != null)
+            // 5. Validar People/*.fbx (Quaternius)
+            if (AssetDatabase.IsValidFolder("Assets/Resources/People"))
             {
-                var lfRot = leftFoot.localRotation.eulerAngles;
-                var rfRot = rightFoot.localRotation.eulerAngles;
-                var lfPos = leftFoot.position;
-                var rfPos = rightFoot.position;
-
-                report.AppendLine($"  LeftFoot:  pos=({lfPos.x:F3},{lfPos.y:F3},{lfPos.z:F3}) rot=({lfRot.x:F1},{lfRot.y:F1},{lfRot.z:F1})");
-                report.AppendLine($"  RightFoot: pos=({rfPos.x:F3},{rfPos.y:F3},{rfPos.z:F3}) rot=({rfRot.x:F1},{rfRot.y:F1},{rfRot.z:F1})");
-
-                // PÉ ESQUERDO VIRADO: rotação Y ~180° ou Z ~90° indica virado p/ trás ou lado
-                if (Mathf.Abs(Mathf.DeltaAngle(lfRot.y, 180f)) < 30f || Mathf.Abs(lfRot.z) > 45f)
+                int peopleOk = 0;
+                foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { "Assets/Resources/People" }))
                 {
-                    string msg = $"PÉ ESQUERDO VIRADO: rotação anômala Y={lfRot.y:F1}° Z={lfRot.z:F1}° (esperado Y≈0°, Z≈0°)";
-                    issues.Add(msg);
-                    report.AppendLine($"  ⚠ {msg}");
-                }
-
-                // Pés nivelados no Y
-                float footYDiff = Mathf.Abs(lfPos.y - rfPos.y);
-                if (footYDiff > 0.02f)
-                {
-                    string msg = $"Pés desnivelados: LeftFoot.y={lfPos.y:F3} RightFoot.y={rfPos.y:F3} (diff={footYDiff:F3})";
-                    issues.Add(msg);
-                    report.AppendLine($"  ⚠ {msg}");
-                }
-
-                // Dedos
-                if (leftToes != null && rightToes != null)
-                {
-                    var ltRot = leftToes.localRotation.eulerAngles;
-                    var rtRot = rightToes.localRotation.eulerAngles;
-                    report.AppendLine($"  LeftToes:  rot=({ltRot.x:F1},{ltRot.y:F1},{ltRot.z:F1})");
-                    report.AppendLine($"  RightToes: rot=({rtRot.x:F1},{rtRot.y:F1},{rtRot.z:F1})");
-                    if (Mathf.Abs(Mathf.DeltaAngle(ltRot.y, 180f)) < 30f || Mathf.Abs(ltRot.z) > 45f)
+                    string p = AssetDatabase.GUIDToAssetPath(guid);
+                    if (!p.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase)) continue;
+                    var av = AssetDatabase.LoadAssetAtPath<Avatar>(p);
+                    if (av == null || !av.isValid || !av.isHuman)
                     {
-                        issues.Add($"LeftToes virados: Y={ltRot.y:F1}° Z={ltRot.z:F1}°");
+                        totalCritical++;
+                        string line = $"[SkeletonDiagnosis] ERRO People {Path.GetFileName(p)}: Avatar Humanoid inválido";
+                        report.AppendLine(line);
+                        Debug.LogError(line);
                     }
+                    else peopleOk++;
                 }
+                report.AppendLine($"[SkeletonDiagnosis] People: {peopleOk} avatares Humanoid válidos");
+            }
 
-                // Relação LowerLeg->Foot (joelho-tornozelo)
-                if (leftLowerLeg != null)
+            // 6. Validar todos os FBXs em Assets/Resources/Animations
+            if (AssetDatabase.IsValidFolder("Assets/Resources/Animations"))
+            {
+                int animOk = 0;
+                foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { "Assets/Resources/Animations" }))
                 {
-                    var llRot = leftLowerLeg.localRotation.eulerAngles;
-                    report.AppendLine($"  LeftLowerLeg:   rot=({llRot.x:F1},{llRot.y:F1},{llRot.z:F1})");
-                    if (Mathf.Abs(llRot.z) > 15f) issues.Add($"LeftLowerLeg roll Z={llRot.z:F1}° (perna torta)");
-                }
-                if (rightLowerLeg != null)
-                {
-                    var rlRot = rightLowerLeg.localRotation.eulerAngles;
-                    report.AppendLine($"  RightLowerLeg:  rot=({rlRot.x:F1},{rlRot.y:F1},{rlRot.z:F1})");
-                    if (Mathf.Abs(rlRot.z) > 15f) issues.Add($"RightLowerLeg roll Z={rlRot.z:F1}° (perna torta)");
-                }
-            }
-            else
-            {
-                issues.Add("LeftFoot ou RightFoot não mapeados no Humanoid");
-            }
-        }
-
-        static void CheckLegAlignment(Animator animator, StringBuilder report, List<string> issues, string charName)
-        {
-            var hips = GetBoneSafe(animator, "Hips");
-            var leftUpperLeg = GetBoneSafe(animator, "LeftUpperLeg");
-            var rightUpperLeg = GetBoneSafe(animator, "RightUpperLeg");
-            var leftLowerLeg = GetBoneSafe(animator, "LeftLowerLeg");
-            var rightLowerLeg = GetBoneSafe(animator, "RightLowerLeg");
-
-            if (hips != null && leftUpperLeg != null && rightUpperLeg != null)
-            {
-                // UpperLegs devem estar simétricos em X (largura do quadril)
-                float leftX = leftUpperLeg.position.x - hips.position.x;
-                float rightX = rightUpperLeg.position.x - hips.position.x;
-                report.AppendLine($"  Hips->LeftUpperLeg X offset:  {leftX:F3}m");
-                report.AppendLine($"  Hips->RightUpperLeg X offset: {rightX:F3}m");
-                if (Mathf.Abs(Mathf.Abs(leftX) - Mathf.Abs(rightX)) > 0.02f)
-                    issues.Add($"Quadril assimétrico: LeftUpperLeg X={leftX:F3} RightUpperLeg X={rightX:F3}");
-
-                // Rotação dos UpperLegs (roll)
-                var lupRot = leftUpperLeg.localRotation.eulerAngles;
-                var rupRot = rightUpperLeg.localRotation.eulerAngles;
-                report.AppendLine($"  LeftUpperLeg  rot=({lupRot.x:F1},{lupRot.y:F1},{lupRot.z:F1})");
-                report.AppendLine($"  RightUpperLeg rot=({rupRot.x:F1},{rupRot.y:F1},{rupRot.z:F1})");
-                if (Mathf.Abs(lupRot.z) > 10f) issues.Add($"LeftUpperLeg roll Z={lupRot.z:F1}°");
-                if (Mathf.Abs(rupRot.z) > 10f) issues.Add($"RightUpperLeg roll Z={rupRot.z:F1}°");
-            }
-
-            // Joelhos (LowerLeg) - devem apontar para frente (Y≈0, Z≈0)
-            if (leftLowerLeg != null && rightLowerLeg != null)
-            {
-                var llRot = leftLowerLeg.localRotation.eulerAngles;
-                var rlRot = rightLowerLeg.localRotation.eulerAngles;
-                report.AppendLine($"  LeftLowerLeg  rot=({llRot.x:F1},{llRot.y:F1},{llRot.z:F1})");
-                report.AppendLine($"  RightLowerLeg rot=({rlRot.x:F1},{rlRot.y:F1},{rlRot.z:F1})");
-                if (Mathf.Abs(llRot.z) > 10f) issues.Add($"LeftLowerLeg roll Z={llRot.z:F1}° (joelho virado)");
-                if (Mathf.Abs(rlRot.z) > 10f) issues.Add($"RightLowerLeg roll Z={rlRot.z:F1}° (joelho virado)");
-            }
-        }
-
-        static void CheckSpineAlignment(Animator animator, StringBuilder report, List<string> issues, string charName)
-        {
-            var hips = GetBoneSafe(animator, "Hips");
-            var spine = GetBoneSafe(animator, "Spine");
-            var chest = GetBoneSafe(animator, "Chest");
-            var upperChest = GetBoneSafe(animator, "UpperChest");
-            var neck = GetBoneSafe(animator, "Neck");
-            var head = GetBoneSafe(animator, "Head");
-            var leftShoulder = GetBoneSafe(animator, "LeftShoulder");
-            var rightShoulder = GetBoneSafe(animator, "RightShoulder");
-
-            var spineBones = new (string, Transform)[] {
-                ("Hips", hips), ("Spine", spine), ("Chest", chest), ("UpperChest", upperChest), ("Neck", neck), ("Head", head)
-            };
-
-            report.AppendLine("  Coluna (rotação local):");
-            foreach (var (name, bone) in spineBones)
-            {
-                if (bone != null)
-                {
-                    var rot = bone.localRotation.eulerAngles;
-                    report.AppendLine($"    {name,-12} rot=({rot.x:F1},{rot.y:F1},{rot.z:F1})");
-                    if (Mathf.Abs(rot.z) > 10f) issues.Add($"Spine {name} roll Z={rot.z:F1}° (torção lateral)");
-                    if (Mathf.Abs(rot.x) > 15f && name != "Head") issues.Add($"Spine {name} pitch X={rot.x:F1}°");
-                }
-            }
-
-            // Ombros - devem ser simétricos
-            if (leftShoulder != null && rightShoulder != null)
-            {
-                var lsRot = leftShoulder.localRotation.eulerAngles;
-                var rsRot = rightShoulder.localRotation.eulerAngles;
-                var lsPos = leftShoulder.position;
-                var rsPos = rightShoulder.position;
-                report.AppendLine($"  LeftShoulder  pos=({lsPos.x:F3},{lsPos.y:F3},{lsPos.z:F3}) rot=({lsRot.x:F1},{lsRot.y:F1},{lsRot.z:F1})");
-                report.AppendLine($"  RightShoulder pos=({rsPos.x:F3},{rsPos.y:F3},{rsPos.z:F3}) rot=({rsRot.x:F1},{rsRot.y:F1},{rsRot.z:F1})");
-
-                float shoulderWidth = Mathf.Abs(lsPos.x - rsPos.x);
-                report.AppendLine($"  Largura ombros: {shoulderWidth:F3}m");
-                if (shoulderWidth < 0.15f || shoulderWidth > 0.5f)
-                    issues.Add($"Largura ombros anômala: {shoulderWidth:F3}m");
-            }
-        }
-
-        static void CheckArmAlignment(Animator animator, StringBuilder report, List<string> issues, string charName)
-        {
-            var leftUpperArm = GetBoneSafe(animator, "LeftUpperArm");
-            var rightUpperArm = GetBoneSafe(animator, "RightUpperArm");
-            var leftLowerArm = GetBoneSafe(animator, "LeftLowerArm");
-            var rightLowerArm = GetBoneSafe(animator, "RightLowerArm");
-            var leftHand = GetBoneSafe(animator, "LeftHand");
-            var rightHand = GetBoneSafe(animator, "RightHand");
-
-            if (leftUpperArm != null && rightUpperArm != null)
-            {
-                var luaRot = leftUpperArm.localRotation.eulerAngles;
-                var ruaRot = rightUpperArm.localRotation.eulerAngles;
-                report.AppendLine($"  LeftUpperArm  rot=({luaRot.x:F1},{luaRot.y:F1},{luaRot.z:F1})");
-                report.AppendLine($"  RightUpperArm rot=({ruaRot.x:F1},{ruaRot.y:F1},{ruaRot.z:F1})");
-                if (Mathf.Abs(luaRot.z) > 15f) issues.Add($"LeftUpperArm roll Z={luaRot.z:F1}°");
-                if (Mathf.Abs(ruaRot.z) > 15f) issues.Add($"RightUpperArm roll Z={ruaRot.z:F1}°");
-            }
-
-            if (leftLowerArm != null && rightLowerArm != null)
-            {
-                var llaRot = leftLowerArm.localRotation.eulerAngles;
-                var rlaRot = rightLowerArm.localRotation.eulerAngles;
-                report.AppendLine($"  LeftLowerArm  rot=({llaRot.x:F1},{llaRot.y:F1},{llaRot.z:F1})");
-                report.AppendLine($"  RightLowerArm rot=({rlaRot.x:F1},{rlaRot.y:F1},{rlaRot.z:F1})");
-                if (Mathf.Abs(llaRot.z) > 15f) issues.Add($"LeftLowerArm roll Z={llaRot.z:F1}°");
-                if (Mathf.Abs(rlaRot.z) > 15f) issues.Add($"RightLowerArm roll Z={rlaRot.z:F1}°");
-            }
-        }
-
-        static void CheckHumanoidMapping(Animator animator, StringBuilder report, List<string> issues, string charName)
-        {
-            int mapped = 0, missing = 0;
-            var missingList = new List<string>();
-
-            // Itera todos HumanBodyBones válidos via enum
-            foreach (HumanBodyBones hb in System.Enum.GetValues(typeof(HumanBodyBones)))
-            {
-                if (hb == HumanBodyBones.LastBone) continue;
-                string muscleName = HumanTrait.BoneName[(int)hb];
-                if (string.IsNullOrEmpty(muscleName)) continue;
-
-                var bone = animator.GetBoneTransform(hb);
-                if (bone != null)
-                {
-                    mapped++;
-                    var rot = bone.localRotation.eulerAngles;
-                    if (LegBoneNames.Contains(muscleName) && (Mathf.Abs(rot.z) > 15f || Mathf.Abs(rot.x) > 45f))
+                    string p = AssetDatabase.GUIDToAssetPath(guid);
+                    if (!p.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase)) continue;
+                    var av = AssetDatabase.LoadAssetAtPath<Avatar>(p);
+                    var clip = LoadFirstClip(p);
+                    if (av == null || !av.isValid || !av.isHuman || clip == null)
                     {
-                        report.AppendLine($"  ⚠ {muscleName} -> {GetHierarchyPath(bone)} rot=({rot.x:F1},{rot.y:F1},{rot.z:F1})");
+                        totalCritical++;
+                        string line = $"[SkeletonDiagnosis] ERRO Anim {p}: avatarValid={av != null && av.isValid && av.isHuman} clip={(clip != null ? clip.name : "null")}";
+                        report.AppendLine(line);
+                        Debug.LogError(line);
                     }
-                    else if (ArmBoneNames.Contains(muscleName) && Mathf.Abs(rot.z) > 15f)
-                    {
-                        report.AppendLine($"  ⚠ {muscleName} -> {GetHierarchyPath(bone)} rot=({rot.x:F1},{rot.y:F1},{rot.z:F1})");
-                    }
-                    else
-                    {
-                        report.AppendLine($"  ✓ {muscleName} -> {GetHierarchyPath(bone)}");
-                    }
+                    else animOk++;
                 }
-                else
+                report.AppendLine($"[SkeletonDiagnosis] Animations: {animOk} clipes/avatares Humanoid válidos");
+            }
+
+            report.AppendLine($"[SkeletonDiagnosis] Total: {totalCritical} erro(s) crítico(s) em {Characters.Length} personagens");
+            return totalCritical;
+        }
+
+        static void CheckWorldPose(Animator animator, string stage, bool expectForwardZ, float minFootDot, List<string> issues, List<string> notes)
+        {
+            var lUp = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            var rUp = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            var lFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            var rFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+            var lToes = animator.GetBoneTransform(HumanBodyBones.LeftToes);
+            var rToes = animator.GetBoneTransform(HumanBodyBones.RightToes);
+            if (lUp == null || rUp == null || lFoot == null || rFoot == null || lToes == null || rToes == null) return;
+
+            Vector3 rightAxis = rUp.position - lUp.position;
+            rightAxis.y = 0f;
+            if (rightAxis.sqrMagnitude < 1e-6f) { issues.Add($"{stage}: quadril degenerado"); return; }
+            rightAxis.Normalize();
+
+            // Unity (sistema mão esquerda): Cross(right, up) = forward (+Z quando right = +X)
+            Vector3 bodyFwd = Vector3.Cross(rightAxis, Vector3.up).normalized;
+
+            if (expectForwardZ && bodyFwd.z < 0.8f)
+                issues.Add($"{stage}: corpo não está virado para +Z (fwd={bodyFwd})");
+
+            float lDot = FlatDot(lToes.position - lFoot.position, bodyFwd);
+            float rDot = FlatDot(rToes.position - rFoot.position, bodyFwd);
+            notes.Add($"{stage}(L={lDot:F2},R={rDot:F2})");
+
+            if (lDot < minFootDot)
+                issues.Add($"{stage}: pé esquerdo virado (dot={lDot:F2} < {minFootDot:F2})");
+            if (rDot < minFootDot)
+                issues.Add($"{stage}: pé direito virado (dot={rDot:F2} < {minFootDot:F2})");
+        }
+
+        static (float avgL, float avgR) SampleClipFootAlignment(Animator animator, AnimationClip clip, int samples)
+        {
+            var graph = PlayableGraph.Create("Diag_" + clip.name);
+            try
+            {
+                graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+                var output = AnimationPlayableOutput.Create(graph, "out", animator);
+                var playable = AnimationClipPlayable.Create(graph, clip);
+                playable.SetApplyFootIK(false);
+                output.SetSourcePlayable(playable);
+
+                var lUp = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+                var rUp = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+                var lFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                var rFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+                var lToes = animator.GetBoneTransform(HumanBodyBones.LeftToes);
+                var rToes = animator.GetBoneTransform(HumanBodyBones.RightToes);
+                if (lUp == null || rUp == null || lFoot == null || rFoot == null || lToes == null || rToes == null)
+                    return (0f, 0f);
+
+                float sumL = 0f, sumR = 0f;
+                int count = 0;
+                float len = Mathf.Max(0.05f, clip.length);
+                for (int i = 0; i < samples; i++)
                 {
-                    missing++;
-                    missingList.Add(muscleName);
+                    float t = len * (i / (float)Mathf.Max(1, samples));
+                    playable.SetTime(t);
+                    graph.Evaluate(0.001f);
+
+                    Vector3 rightAxis = rUp.position - lUp.position;
+                    rightAxis.y = 0f;
+                    if (rightAxis.sqrMagnitude < 1e-6f) continue;
+                    Vector3 bodyFwd = Vector3.Cross(rightAxis.normalized, Vector3.up).normalized;
+
+                    sumL += FlatDot(lToes.position - lFoot.position, bodyFwd);
+                    sumR += FlatDot(rToes.position - rFoot.position, bodyFwd);
+                    count++;
                 }
+                return count > 0 ? (sumL / count, sumR / count) : (0f, 0f);
             }
-
-            if (missing > 0)
+            finally
             {
-                issues.Add($"{missing} bones Humanoid não mapeados: {string.Join(", ", missingList.Take(10))}{(missing > 10 ? "..." : "")}");
-                report.AppendLine($"  ⚠ FALTANDO ({missing}): {string.Join(", ", missingList)}");
+                if (graph.IsValid()) graph.Destroy();
             }
-
-            report.AppendLine($"\n  Resumo: {mapped} mapeados, {missing} faltando");
         }
 
-        // ---------- UTILITÁRIOS ----------
-
-        static string GetHierarchyPath(Transform t)
+        static float FlatDot(Vector3 v, Vector3 fwd)
         {
-            var parts = new List<string>();
-            while (t != null)
-            {
-                parts.Add(t.name);
-                t = t.parent;
-            }
-            parts.Reverse();
-            return string.Join("/", parts);
+            v.y = 0f;
+            if (v.sqrMagnitude < 1e-6f) return 0f;
+            return Vector3.Dot(v.normalized, fwd);
         }
 
-        static Transform GetBoneSafe(Animator animator, string boneName)
+        static AnimationClip LoadFirstClip(string fbxPath)
         {
-            if (BoneNameToEnum.TryGetValue(boneName, out var hb))
-                return animator.GetBoneTransform(hb);
+            foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(fbxPath))
+            {
+                if (obj is AnimationClip c && !c.name.StartsWith("__preview__"))
+                    return c;
+            }
             return null;
         }
 
-        /// <summary>
-        /// Versão resumida para CI - loga apenas problemas críticos
-        /// </summary>
-        public static void LogDiagnosisToConsole()
+        static void AppendBoneSummary(Animator animator, StringBuilder report)
         {
-            int totalIssues = 0;
-
-            foreach (var charName in Characters)
+            foreach (var hb in CoreRequiredBones)
             {
-                string fbxPath = $"Assets/Resources/Characters/{charName}/{charName}.fbx";
-                if (!File.Exists(fbxPath)) continue;
-
-                var go = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
-                if (go == null) continue;
-
-                var animator = go.GetComponentInChildren<Animator>();
-                if (animator == null || animator.avatar == null || !animator.avatar.isValid || !animator.avatar.isHuman) continue;
-
-                var charIssues = new List<string>();
-
-                // Check pé esquerdo virado (crítico)
-                var leftFoot = GetBoneSafe(animator, "LeftFoot");
-                var rightFoot = GetBoneSafe(animator, "RightFoot");
-                if (leftFoot != null)
-                {
-                    var rot = leftFoot.localRotation.eulerAngles;
-                    if (Mathf.Abs(Mathf.DeltaAngle(rot.y, 180f)) < 30f || Mathf.Abs(rot.z) > 45f)
-                    {
-                        charIssues.Add($"LeftFoot virado Y={rot.y:F1} Z={rot.z:F1}");
-                    }
-                }
-
-                // Check perna torta (roll Z) - usa nomes string
-                foreach (var boneName in LegBoneNames)
-                {
-                    var bone = GetBoneSafe(animator, boneName);
-                    if (bone != null)
-                    {
-                        var rot = bone.localRotation.eulerAngles;
-                        if (Mathf.Abs(rot.z) > 15f)
-                            charIssues.Add($"{boneName} roll Z={rot.z:F1}");
-                    }
-                }
-
-                // Check braço torto
-                foreach (var boneName in ArmBoneNames)
-                {
-                    var bone = GetBoneSafe(animator, boneName);
-                    if (bone != null)
-                    {
-                        var rot = bone.localRotation.eulerAngles;
-                        if (Mathf.Abs(rot.z) > 15f)
-                            charIssues.Add($"{boneName} roll Z={rot.z:F1}");
-                    }
-                }
-
-                if (charIssues.Count > 0)
-                {
-                    Debug.LogWarning($"[SkeletonDiagnosis] {charName}: {string.Join(" | ", charIssues)}");
-                    totalIssues += charIssues.Count;
-                }
-                else
-                {
-                    Debug.Log($"[SkeletonDiagnosis] {charName}: OK");
-                }
+                var t = animator.GetBoneTransform(hb);
+                if (t == null) continue;
+                var e = t.localRotation.eulerAngles;
+                float rx = Mathf.DeltaAngle(0f, e.x);
+                float ry = Mathf.DeltaAngle(0f, e.y);
+                float rz = Mathf.DeltaAngle(0f, e.z);
+                report.AppendLine($"    {HumanTrait.BoneName[(int)hb],-16} -> {t.name,-28} pos=({t.position.x:F3},{t.position.y:F3},{t.position.z:F3}) lrot=({rx:F1},{ry:F1},{rz:F1})");
             }
-
-            Debug.Log($"[SkeletonDiagnosis] Total: {totalIssues} problemas críticos em {Characters.Length} personagens");
         }
     }
 }

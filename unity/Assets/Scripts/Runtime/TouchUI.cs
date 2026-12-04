@@ -74,13 +74,13 @@ namespace CarretaJoy
         public bool Pressed(string id) => B.TryGetValue(id, out var b) && b.pressed;
         public void ShowToast(string s) { Toast = s; toastT = 1.6f; }
 
-        float ox, oy, sw;   // área segura (sem o entalhe/câmera do celular)
+        float ox, oy, sw, sh;   // área segura (sem o entalhe/câmera do celular)
         void Layout()
         {
             var sa = Screen.safeArea;
             if (sa.width < 100 || sa.height < 100) sa = new Rect(0, 0, Screen.width, Screen.height);
             float W = sa.width, H = sa.height;
-            ox = sa.x; oy = Screen.height - sa.yMax; sw = W;
+            ox = sa.x; oy = Screen.height - sa.yMax; sw = W; sh = H;
             u = Mathf.Min(W, H) / 100f;
             // botões de ação um pouco menores (k), ancorados no canto de baixo à direita
             float k = 0.78f;
@@ -179,7 +179,9 @@ namespace CarretaJoy
                 if (k != Vector2.zero) Move = k.normalized;
                 void K(KeyCode c, string id) { if (Input.GetKeyDown(c) && B[id].visible) B[id].pressed = true; }
                 K(KeyCode.Space, "pular"); K(KeyCode.Q, "mortal"); K(KeyCode.E, "flip"); K(KeyCode.R, "pirueta");
-                if (Input.GetKeyDown(KeyCode.LeftShift)) B[B["correr"].toggled ? "andar" : "correr"].pressed = true; K(KeyCode.F, "subir"); K(KeyCode.G, "dancar"); K(KeyCode.V, "dirigir");
+                string runId = B["correr"].toggled ? "andar" : "correr";
+                if (Input.GetKeyDown(KeyCode.LeftShift) && B[runId].visible) B[runId].pressed = true;
+                K(KeyCode.F, "subir"); K(KeyCode.G, "dancar"); K(KeyCode.V, "dirigir");
                 K(KeyCode.H, "buzina"); K(KeyCode.Z, "rolar"); K(KeyCode.X, "deslizar"); K(KeyCode.T, "ninja"); K(KeyCode.C, "camera"); K(KeyCode.Tab, "trocar"); K(KeyCode.N, "dia"); K(KeyCode.Escape, "pausa"); K(KeyCode.B, "seguro");
                 B["buzina"].held = Input.GetKey(KeyCode.H) || (B["buzina"].held && Input.GetMouseButton(0));
                 if (Input.GetKeyDown(KeyCode.M)) BigMap = !BigMap;
@@ -261,7 +263,7 @@ namespace CarretaJoy
             else if (Application.isMobilePlatform)
             {
                 GUI.color = new Color(1, 1, 1, 0.12f);
-                float R = 11 * u; var o = new Vector2(20 * u, Screen.height - 22 * u);
+                float R = 11 * u; var o = new Vector2(ox + 20 * u, oy + sh - 22 * u);
                 GUI.DrawTexture(new Rect(o.x - R, o.y - R, 2 * R, 2 * R), circle);
                 GUI.color = Color.white;
             }

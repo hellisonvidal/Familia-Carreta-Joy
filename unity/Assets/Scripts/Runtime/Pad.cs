@@ -4,7 +4,7 @@ namespace CarretaJoy
 {
     /// <summary>
     /// Controle de videogame (Xbox, PlayStation, genéricos) pelo Input Manager clássico.
-    /// O Builder cria os eixos "PadAxis1".."PadAxis12" (todos os controles).
+    /// O Builder cria os eixos "PadAxis1".."PadAxis14" (todos os controles).
     /// Botões no padrão Xbox (PlayStation equivalente): A/✕ 0, B/○ 1, X/▢ 2, Y/△ 3, LB/L1 4, RB/R1 5.
     /// </summary>
     public static class Pad
@@ -63,7 +63,7 @@ namespace CarretaJoy
         public static bool Down(int b) => Connected && Input.GetKeyDown(KeyCode.JoystickButton0 + b);
         public static bool Held(int b) => Connected && Input.GetKey(KeyCode.JoystickButton0 + b);
         public static bool Start => Down(7) && !Android || Down(10) && Android;
-        public static bool Select => Down(6) && !Android || Down(11);
+        public static bool Select => Down(6) && !Android || Down(11) && Android;
         public const int A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, L3W = 8, L3A = 8;
     }
 }

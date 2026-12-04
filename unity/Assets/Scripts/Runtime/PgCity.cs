@@ -234,8 +234,10 @@ namespace CarretaJoy
 
         static void DestroyChunk(GameObject go)
         {
-            foreach (var mf in go.GetComponentsInChildren<MeshFilter>()) Destroy(mf.sharedMesh);
-            foreach (var mc in go.GetComponentsInChildren<MeshCollider>()) if (mc.sharedMesh) Destroy(mc.sharedMesh);
+            var meshes = new HashSet<Mesh>();
+            foreach (var mf in go.GetComponentsInChildren<MeshFilter>()) if (mf.sharedMesh != null) meshes.Add(mf.sharedMesh);
+            foreach (var mc in go.GetComponentsInChildren<MeshCollider>()) if (mc.sharedMesh != null) meshes.Add(mc.sharedMesh);
+            foreach (var m in meshes) Destroy(m);
             Destroy(go);
         }
 
@@ -498,7 +500,7 @@ namespace CarretaJoy
         Material WallMat(int kind, int color)
         {
             int fac = kind == 0 ? 0 : kind == 4 ? 3 : (kind == 2 ? 2 : 1);
-            int key = fac * 1000 + color % 8;
+            int key = fac * 1000 + (color % 16);
             if (wallMats.TryGetValue(key, out var m)) return m;
             Color c = fac == 0 ? HouseCols[color % HouseCols.Length] : fac == 1 ? AptCols[color % AptCols.Length] : fac == 2 ? ShopCols[color % ShopCols.Length] : new Color(0.72f, 0.74f, 0.76f);
             if (fac == 3) { m = Mats.Lit(c, 0.35f, 0.3f); }
@@ -652,7 +654,7 @@ namespace CarretaJoy
                     case "estadio":
                         // Germano Krüger: arquibancadas em volta do campo (Operário Ferroviário)
                         var grass = Mats.Lit(new Color(0.25f, 0.6f, 0.25f), 0.1f);
-                        Part(root, PrimitiveType.Cube, new Vector3(0, 0.1f, 0), new Vector3(68, 0.2f, 105), grass, false).GetComponent<Collider>().enabled = false;
+                        Part(root, PrimitiveType.Cube, new Vector3(0, 0.1f, 0), new Vector3(68, 0.2f, 105), grass, false);
                         var black = Mats.Lit(new Color(0.08f, 0.08f, 0.08f), 0.3f);
                         for (int s = -1; s <= 1; s += 2)
                         {
@@ -678,7 +680,11 @@ namespace CarretaJoy
             g.transform.SetParent(root, false);
             g.transform.localPosition = lp; g.transform.localScale = size;
             if (m != null) g.GetComponent<MeshRenderer>().sharedMaterial = m;
-            if (!collide) Destroy(g.GetComponent<Collider>());
+            if (!collide)
+            {
+                var col = g.GetComponent<Collider>();
+                if (col != null) { col.enabled = false; Destroy(col); }
+            }
             return g;
         }
 

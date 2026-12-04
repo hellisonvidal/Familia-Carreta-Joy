@@ -72,14 +72,18 @@ namespace CarretaJoy
         {
             if (synth || tracks.Count == 0) return;
             var old = src.clip;
-            cur = (cur + 1) % tracks.Count;
-            var t = tracks[order[cur]];
-            var clip = Resources.Load<AudioClip>("Music/" + t.file);
-            if (clip == null) return;
-            src.clip = clip; src.time = 0; src.Play();
-            if (old != null && old != clip) Resources.UnloadAsset(old);
-            bpm = t.bpm; NowPlaying = t.title;
-            OnTrack?.Invoke(t.title);
+            for (int tries = 0; tries < tracks.Count; tries++)
+            {
+                cur = (cur + 1) % tracks.Count;
+                var t = tracks[order[cur]];
+                var clip = Resources.Load<AudioClip>("Music/" + t.file);
+                if (clip == null) continue;
+                src.clip = clip; src.time = 0; src.Play();
+                if (old != null && old != clip) Resources.UnloadAsset(old);
+                bpm = t.bpm; NowPlaying = t.title;
+                OnTrack?.Invoke(t.title);
+                return;
+            }
         }
 
         void Update()
@@ -87,8 +91,10 @@ namespace CarretaJoy
             if (synth) { Beat = (float)(n / sr * bpm / 60.0); return; }
             src.volume = on ? volume : 0f;
             Beat = src.time * bpm / 60f;
-            // acabou: a próxima (o jogo pausado não conta)
-            if (!src.isPlaying && src.clip != null && Time.timeScale > 0 && src.time <= 0.01f) Next();
+            // acabou: a próxima (o jogo pausado ou em segundo plano não conta)
+            if (!src.isPlaying && src.clip != null && Time.timeScale > 0 && Application.isFocused
+                && (src.time <= 0.01f || src.time >= src.clip.length - 0.05f))
+                Next();
         }
 
         float Noise() { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return (seed / 4294967295f) * 2f - 1f; }

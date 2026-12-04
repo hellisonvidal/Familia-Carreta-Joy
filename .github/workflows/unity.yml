@@ -50,62 +50,25 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - name: Gerar keystore de debug (mesmo do app antigo p/ atualização in-place)
+      - name: Preparar keystore de assinatura Android
         if: matrix.target == 'Android'
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
           mkdir -p keystore
-          keytool -genkeypair -v -keystore keystore/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" -noprompt
-          echo "Keystore gerado em keystore/debug.keystore"
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > keystore/debug.keystore
+            echo "Keystore restaurado de ANDROID_KEYSTORE_B64"
+          else
+            keytool -genkeypair -v -keystore keystore/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" -noprompt
+            echo "Keystore de debug gerado em keystore/debug.keystore"
+          fi
 
       - uses: actions/cache@v4
         with:
           path: unity/Library
           key: Library-${{ matrix.target }}-${{ hashFiles('unity/Assets/**', 'unity/Packages/**', 'unity/ProjectSettings/**') }}
           restore-keys: Library-${{ matrix.target }}-
-
-      - name: Instalar Android SDK (manual, robusto, sem setup-android)
-        if: matrix.target == 'Android'
-        run: |
-          set -euo pipefail
-          ANDROID_SDK_ROOT="/usr/local/lib/android/sdk"
-          CMDLINE_TOOLS_VERSION="11076708"  # versão fixa estável (Nov 2023)
-          CMDLINE_TOOLS_DIR="$ANDROID_SDK_ROOT/cmdline-tools/latest"
-          SDKMANAGER="$CMDLINE_TOOLS_DIR/bin/sdkmanager"
-
-          # 1. Baixa e instala cmdline-tools se não existir
-          if [ ! -f "$SDKMANAGER" ]; then
-            mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
-            cd "$ANDROID_SDK_ROOT/cmdline-tools"
-            echo "Baixando cmdline-tools $CMDLINE_TOOLS_VERSION..."
-            wget -q "https://dl.google.com/android/repository/commandlinetools-linux-${CMDLINE_TOOLS_VERSION}_latest.zip"
-            unzip -q "commandlinetools-linux-${CMDLINE_TOOLS_VERSION}_latest.zip"
-            mv cmdline-tools latest
-            rm "commandlinetools-linux-${CMDLINE_TOOLS_VERSION}_latest.zip"
-          fi
-
-          # 2. Aceita licenças
-          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-
-          # 3. Instala pacotes necessários (versões compatíveis)
-          echo "Instalando pacotes Android SDK..."
-          "$SDKMANAGER" --install \
-            "platforms;android-34" \
-            "build-tools;34.0.0" \
-            "platform-tools" \
-            "ndk;27.1.12297006"
-
-          # 4. Exporta variáveis para o Unity builder
-          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          echo "JAVA_HOME=/usr/lib/jvm/msft-java-17" >> $GITHUB_ENV
-
-      - name: Cache Android SDK
-        if: matrix.target == 'Android'
-        uses: actions/cache@v4
-        with:
-          path: /usr/local/lib/android/sdk
-          key: android-sdk-${{ runner.os }}-${{ hashFiles('.github/workflows/unity.yml') }}
-          restore-keys: android-sdk-${{ runner.os }}-
 
       - name: Compilar no Unity
         uses: game-ci/unity-builder@v4
@@ -217,4 +180,5 @@ jobs:
             - **Novo na 0.10.4:** versão de manutenção — sincroniza número de versão com o branch main (build idêntico ao 0.10.3)
             - **Novo na 0.10.5:** corrigido pé direito do Arthur torto ao andar/correr (clip `Arthur_AndarCorrer` agora passa pela limpeza de curvas `Twist`/`In-Out` nos joelhos/pés no `ImportRules.cs`, igual aos clips `Run`/`Walk`)
             - **Novo na 0.10.6:** pés centralizados em todos os personagens (joelho em `hipX` sem offset 1.02, geometria da perna reta até o tornozelo, sapatos/solas no eixo X=0 no `human.js`)
+            - **Novo na 0.10.38:** corrigidos em definitivo os pés virados para trás e o build CI (restaurada importação Humanoid limpa `CreateFromThisModel` sem sobrescrever o bind pose real dos 9 personagens; T-pose rest pose aplicada em todas as 28 animações Livres/CMU/Gangnam; pesos cruzados entre joelhos limpos nos personagens; sola da bota esquerda de Aranha e Capitão nivelada no chão; cabeça do Hulk endireitada; diagnóstico real em world-space + `HumanPoseHandler` + `PlayableGraph` no CI; compatibilidade Android restaurada para API 26+, e correções de controle/música/cidade/festa da turma/atualizador)
             - Créditos: carros e casas Kenney (CC0), pessoas Quaternius (CC0), texturas ambientCG (CC0), sons OpenGameArt (CC0), capturas de movimento CMU (uso livre)

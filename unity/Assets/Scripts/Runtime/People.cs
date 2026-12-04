@@ -268,7 +268,8 @@ namespace CarretaJoy
                 if (p.reaction != 3)
                 {
                     p.mode = 3;
-                    Play(p, p.reaction == 0 ? wave : p.reaction == 1 ? call : dances[rnd.Next(dances.Length)], Random(0, 1f));
+                    var danceClip = (dances != null && dances.Length > 0) ? dances[rnd.Next(dances.Length)] : wave;
+                    Play(p, p.reaction == 0 ? wave : p.reaction == 1 ? call : danceClip, Random(0, 1f));
                     p.shoutT = Random(0.2f, 1.5f);
                 }
             }

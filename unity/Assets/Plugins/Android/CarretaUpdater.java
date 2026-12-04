@@ -47,7 +47,8 @@ public class CarretaUpdater {
         new Thread(new Runnable() {
             public void run() {
                 try {
-                    final String action = a.getPackageName() + ".INSTALL_STATUS";
+                    final Context appCtx = a.getApplicationContext();
+                    final String action = appCtx.getPackageName() + ".INSTALL_STATUS";
                     synchronized (CarretaUpdater.class) {
                         if (receiver == null) {
                             receiver = new BroadcastReceiver() {
@@ -58,7 +59,7 @@ public class CarretaUpdater {
                                         Intent confirm = it.getParcelableExtra(Intent.EXTRA_INTENT);
                                         if (confirm != null) {
                                             confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                                            a.startActivity(confirm);
+                                            appCtx.startActivity(confirm);
                                             status = "confirmar";
                                         }
                                     } else if (st == PackageInstaller.STATUS_SUCCESS) {
@@ -70,8 +71,8 @@ public class CarretaUpdater {
                                 }
                             };
                             IntentFilter f = new IntentFilter(action);
-                            if (Build.VERSION.SDK_INT >= 33) a.registerReceiver(receiver, f, Context.RECEIVER_EXPORTED);
-                            else a.registerReceiver(receiver, f);
+                            if (Build.VERSION.SDK_INT >= 33) appCtx.registerReceiver(receiver, f, Context.RECEIVER_EXPORTED);
+                            else appCtx.registerReceiver(receiver, f);
                         }
                     }
                     PackageInstaller pi = a.getPackageManager().getPackageInstaller();

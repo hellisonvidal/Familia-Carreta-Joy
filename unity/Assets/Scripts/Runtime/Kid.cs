@@ -124,6 +124,7 @@ namespace CarretaJoy
     /// <summary>Um personagem jogável na rua: anda, corre, pula, faz parkour/acrobacias e dança junto com a carreta.</summary>
     public class Kid : MonoBehaviour
     {
+        public string Id;
         public string Name;
         public float Height = 1.3f;
         public CharacterController cc;
@@ -388,8 +389,10 @@ namespace CarretaJoy
             {
                 climbingUp = false; ledge = false; climbT = 0;
                 climbFrom = transform.position;
-                float side = local.x >= 0 ? 1 : -1;
-                climbToLocal = new Vector3(side * (truck.HalfWidth + 2.2f), 0, local.z);
+                int side = local.x >= 0 ? 1 : -1;
+                Vector3 safeWorld = truck.FreeStreetPoint(side, 2.2f, local.z);
+                Vector3 safeLocal = truck.transform.InverseTransformPoint(safeWorld);
+                climbToLocal = new Vector3(safeLocal.x, 0f, safeLocal.z);
                 Dancing = false;
                 anim.PlayTrick(clips.jump, 1.2f); Trick = "descer"; trickLen = 0.75f; trickT = 0;
                 return true;
@@ -402,6 +405,7 @@ namespace CarretaJoy
         {
             OnTruck = false; climbT = -1; Trick = null; Dancing = false; vel = Vector3.zero; localVy = 0; rootAccum = Vector3.zero;
             steps.Clear(); pushV = 0; airT = 0; jumpBuf = 0; ledge = false;
+            StandUp();
             if (!hidden) cc.enabled = true;
         }
         public void Teleport(Vector3 p, Quaternion rot)
@@ -441,7 +445,7 @@ namespace CarretaJoy
             {
                 trickT += dt;
                 var st = CurStep;
-                if (st != null && st.untilLand) { if (Grounded && trickT > 0.2f) NextStep(); }
+                if (st != null && st.untilLand) { if ((Grounded && trickT > 0.2f) || trickT > 4.0f) NextStep(); }
                 else if (trickT >= trickLen)
                 {
                     bool rm = st != null && !st.physics;

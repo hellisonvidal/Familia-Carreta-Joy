@@ -201,7 +201,8 @@ namespace CarretaJoy
                 if (sh2 > 12 * u)
                 {
                     sw2 = Mathf.Min(sw2, sh2 * 1.6f);
-                    Card(new Rect(big.x, big.yMax + 2 * u, sw2, sh2), Preview("Partida_" + Settings.StartStop), game.StopName(Settings.StartStop), false, false, null, false);
+                    int st = Mathf.Clamp(Settings.StartStop, 0, Mathf.Max(0, game.StopCount - 1));
+                    Card(new Rect(big.x, big.yMax + 2 * u, sw2, sh2), Preview("Partida_" + st), game.StopName(st), false, false, null, false);
                     Card(new Rect(big.xMax - sh2 * 0.85f, big.yMax + 2 * u, sh2 * 0.85f, sh2), Portrait(Settings.StartChar), game.CharName(Settings.StartChar), false, false, null, false);
                 }
             }
@@ -325,7 +326,7 @@ namespace CarretaJoy
                     else if (Pad.Down(Pad.LB)) { cursor = Settings.Truck; Open(Page.Trucks); }
                     break;
                 case Page.Trucks:
-                    cursor = Mathf.Clamp(cursor + dx + dy * 2, 0, game.TruckCount - 1);
+                    cursor = Mathf.Clamp(cursor + dx + dy * 2, 0, Mathf.Max(0, game.TruckCount - 1));
                     if (a) PickTruck(cursor);
                     else if (bk) page = back;
                     break;
@@ -333,12 +334,12 @@ namespace CarretaJoy
                     if (a || bk || st) page = back;
                     break;
                 case Page.Chars: case Page.Picker:
-                    cursor = Mathf.Clamp(cursor + dx + dy * 5, 0, game.CharCount - 1);
+                    cursor = Mathf.Clamp(cursor + dx + dy * 5, 0, Mathf.Max(0, game.CharCount - 1));
                     if (a) PickChar(cursor);
                     else if (bk) page = page == Page.Picker ? Page.None : back;
                     break;
                 case Page.Start:
-                    cursor = Mathf.Clamp(cursor + dx + dy * 5, 0, game.StopCount - 1);
+                    cursor = Mathf.Clamp(cursor + dx + dy * 5, 0, Mathf.Max(0, game.StopCount - 1));
                     if (a) { Settings.StartStop = cursor; Settings.Save(); game.PreviewStart(); page = back; }
                     else if (bk) page = back;
                     break;

@@ -2,7 +2,7 @@
 
 Jogo 3D para Android feito em **Unity 6** (URP), com gráficos melhores. Package name unificado: `com.familia.carretajoy` (permite atualização in-place do app antigo).
 
-## Versão atual: **v0.10.14**
+## Versão atual: **v0.10.38**
 
 ### Principais recursos
 
@@ -24,15 +24,14 @@ Jogo 3D para Android feito em **Unity 6** (URP), com gráficos melhores. Package
 - **Pessoas com proporção humana** (Universal Base Characters CC0), com roupas, tons de pele e cabelos variados
 - **Sons de torcida, palmas e gritos**; 10 músicas CC0 (funk, disco, house, dance, jazz)
 - **Modo seguro** ao dirigir (~15 km/h)
-- **Pernas retas e paralelas** ao andar/correr (correção de Twist/In-Out nos joelhos/pés, FootIK desativado em Run/Walk)
+- **Pernas retas e pés para a frente** em todos os 9 personagens e em todas as 35 animações (avatares Humanoid gerados diretamente do bind pose real `CreateFromThisModel`, T-pose aplicada às 28 animações Livres/CMU/Gangnam, pesos cruzados nos joelhos limpos e botas de Aranha/Capitão niveladas)
 - **Desvio de paredes** de prédios com SphereCast, destravamento automático da turma
-- **Avatar Humanoid unificado** (v0.10.14): referência única via CopyFromOther → retargeting Mixamo consistente em todos 9 personagens
-- **Esqueletos corrigidos** (v0.10.13+): hierarchy completa com position/rotation/scale → proporções corporais fiéis, fim do "andar rebolando"
 
 ### Histórico recente
 
 | Versão | Mudanças principais |
 |--------|---------------------|
+| **0.10.38** | Correção definitiva dos pés virados para trás e do build CI (`CreateFromThisModel` limpo, T-pose nas 28 animações Livres/CMU/Gangnam, limpeza de pesos cruzados entre joelhos, bota esquerda nivelada em Aranha/Capitão, cabeça do Hulk endireitada, diagnóstico real em world-space + `PlayableGraph` no CI, Android API 26+, e correções de controle/música/cidade/festa/atualizador) |
 | **0.10.14** | Avatar de referência único (CopyFromOther) para 9 personagens; aliases Mixamo/Quaternius expandidos; match parcial |
 | **0.10.13** | Skeleton hierarchy completa (Hips→Spine→Head, ombros→braços, pernas→dedos); proporções corporais corretas |
 | **0.10.12** | SetupHumanDescription automático por bone name; keystore debug padrão no CI |

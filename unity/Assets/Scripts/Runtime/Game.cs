@@ -119,6 +119,7 @@ namespace CarretaJoy
                 var prefab = Resources.Load<GameObject>("Characters/" + r.id + "/" + r.id);
                 if (prefab == null) { Debug.LogWarning("Sem modelo: " + r.id); continue; }
                 var k = Kid.Create(r.nome, prefab, r.h, r.id == "Arthur" ? arthurClips : common, city.PlazaCenter + Vector3.up);
+                k.Id = r.id;
                 k.truck = truck;
                 SetupKidMaterials(k, r.id);
                 crew.Add(k);
@@ -138,7 +139,7 @@ namespace CarretaJoy
             rig = cam.gameObject.AddComponent<CameraRig>();
             ui.MapTex = city.GroundTexture; ui.MapWorld = city.GroundRect;
             PlaceAtStart();
-            SetPlayer(Mathf.Clamp(Settings.StartChar, 0, crew.Count - 1));
+            if (crew.Count > 0) SetPlayer(Mathf.Clamp(Settings.StartChar, 0, crew.Count - 1));
             SetNight(false);
             ApplySettings();
             menu.Open(MenuUI.Page.Main);
@@ -193,8 +194,10 @@ namespace CarretaJoy
         {
             if (Driving) ToggleDrive(false);
             PlaceAtStart();
-            SetPlayer(Mathf.Clamp(Settings.StartChar, 0, crew.Count - 1));
+            if (crew.Count > 0) SetPlayer(Mathf.Clamp(Settings.StartChar, 0, crew.Count - 1));
             score = 0; ui.Score = "0"; festa = 0;
+            copyDelay.Clear(); copyTrick = null; olaDelay.Clear();
+            pending = null; lastBtn = null; chain = 0; wasTrick = false;
             if (group) { group = false; rig.distance = savedDist; }
             playing = true;
             menu.page = MenuUI.Page.None;
@@ -207,7 +210,7 @@ namespace CarretaJoy
         void CheckUpdates() { if (Application.internetReachability != NetworkReachability.NotReachable) updater.Check(); }
         public void GoMenu() { if (Driving) ToggleDrive(false); if (group) { group = false; rig.distance = savedDist; } playing = false; menu.Open(MenuUI.Page.Main); }
         public void PreviewStart() { if (!playing) PlaceAtStart(); }
-        public void SelectPlayer(int i) { if (Driving) ToggleDrive(false); SetPlayer(i); ui.ShowToast("Agora: " + player.Name); }
+        public void SelectPlayer(int i) { if (Driving) ToggleDrive(false); SetPlayer(i); if (player != null) ui.ShowToast("Agora: " + player.Name); }
         public void TruckAuto() { if (Driving) ToggleDrive(false); else truck.ReturnToRoute(); ui.ShowToast("Carreta no piloto automático"); }
 
         /// <summary>Carreta no ponto de partida escolhido; a turma espalhada livremente dos dois lados na rua.</summary>
@@ -243,7 +246,7 @@ namespace CarretaJoy
                     trickT = 7f + i * 2.3f,
                     lastPos = p,
                 };
-                if (ROSTER[i].id == "Afonso") k.StartCrouched();   // a pose dele: começa agachado e levanta ao andar
+                if (k.Id == "Afonso") k.StartCrouched();   // a pose dele: começa agachado e levanta ao andar
             }
         }
 
@@ -338,7 +341,8 @@ namespace CarretaJoy
 
         void SetPlayer(int idx)
         {
-            playerIdx = (idx + crew.Count) % crew.Count;
+            if (crew.Count == 0) return;
+            playerIdx = ((idx % crew.Count) + crew.Count) % crew.Count;
             var k = crew[playerIdx];
             player = k;
             rig.target = k; rig.follow = null;
@@ -569,12 +573,10 @@ namespace CarretaJoy
         void StartGroup()
         {
             group = true; groupT = GROUP_TIME; groupStyle = 0;
+            olaDelay.Clear();
             Vector3 c = player.transform.position;
             if (player.OnTruck)
-            {
-                var tp = truck.transform;
-                c = tp.TransformPoint(new Vector3(truck.HalfWidth + 6f, 0, 0));
-            }
+                c = truck.FreeStreetPoint(1, 3.0f, 0f);
             c.y = city.Height(c.x, c.z);
             // de frente para a câmera
             var f = cam.transform.position - c; f.y = 0;
@@ -585,12 +587,19 @@ namespace CarretaJoy
             var order = new List<Kid> { player };
             foreach (var k in crew) if (k != player) order.Add(k);
             groupSlot.Clear();
+            const int wallMask = 1 << 0;
+            Vector3 rayOrigin = new Vector3(c.x, c.y + 0.9f, c.z);
             for (int i = 0; i < order.Count; i++)
             {
                 int row, col; float cols;
                 if (i == 0) { row = 0; col = 0; cols = 1; }
                 else { int j = i - 1; row = 1 + j / 4; col = j % 4; cols = 4; }
                 var pos = c - f * (row * 1.9f) + right * ((col - (cols - 1) / 2f) * 1.6f);
+                // evita colocar integrantes da fileira dentro de paredes de prédios
+                Vector3 toSlot = pos - c; toSlot.y = 0f;
+                float slotDist = toSlot.magnitude;
+                if (slotDist > 0.25f && Physics.SphereCast(rayOrigin, 0.35f, toSlot / slotDist, out var hit, slotDist, wallMask, QueryTriggerInteraction.Ignore))
+                    pos = c + (toSlot / slotDist) * Mathf.Max(0f, hit.distance - 0.45f);
                 pos.y = city.Height(pos.x, pos.z) + 0.1f;
                 var k = order[i];
                 groupSlot[k] = pos;
@@ -628,8 +637,18 @@ namespace CarretaJoy
                 int i = 0; foreach (var k in crew) olaDelay[k] = 0.12f * i++;
                 AddScore(80, "OLA!");
             }
-            if (ui.Pressed("rolar")) { foreach (var k in crew) k.DoTrick("giro", false); AddScore(120, "GIRO DA TURMA!"); }
-            if (ui.Pressed("deslizar")) { foreach (var k in crew) k.DoTrick("moonwalk", false); AddScore(120, "MOONWALK DA TURMA!"); }
+            if (ui.Pressed("rolar"))
+            {
+                bool any = false;
+                foreach (var k in crew) { if (k.Trick == null && !k.Busy) { k.DoTrick("giro", false); if (k.Trick != null) any = true; } }
+                if (any) AddScore(120, "GIRO DA TURMA!");
+            }
+            if (ui.Pressed("deslizar"))
+            {
+                bool any = false;
+                foreach (var k in crew) { if (k.Trick == null && !k.Busy) { k.DoTrick("moonwalk", false); if (k.Trick != null) any = true; } }
+                if (any) AddScore(120, "MOONWALK DA TURMA!");
+            }
             foreach (var k in crew)
             {
                 if (olaDelay.TryGetValue(k, out var od) && od >= 0) { od -= dt; olaDelay[k] = od; if (od < 0) k.Jump(); }
