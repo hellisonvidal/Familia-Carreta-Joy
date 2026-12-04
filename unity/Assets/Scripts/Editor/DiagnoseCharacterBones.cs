@@ -145,12 +145,16 @@ namespace CarretaJoy.EditorTools
                         animator.applyRootMotion = false;
                         foreach (var (clipName, clip) in testClips)
                         {
-                            var (avgL, avgR, yawL, yawR) = SampleClipFootAlignment(animator, clip, 5);
+                            var (avgL, avgR, yawL, yawR, frameLog) = SampleClipFootAlignment(animator, clip, 8, logFrames: charName == "Arthur" && clipName == "Run");
                             notes.Add($"{clipName}(L={avgL:F2}/{yawL:+0;-0}°,R={avgR:F2}/{yawR:+0;-0}°)");
+                            if (!string.IsNullOrEmpty(frameLog))
+                                report.AppendLine($"[SkeletonDiagnosis] {charName} {clipName} frames: {frameLog}");
                             // Idle precisa apontar claramente para frente; Walk/Run/Agachado positivos; Gangnam (base aberta) nunca para trás
                             float thresh = clipName == "Idle" ? 0.35f : clipName == "Danca_Gangnam" ? -0.25f : 0.15f;
                             if (avgL < thresh || avgR < thresh)
                                 issues.Add($"Retarget {clipName} pés tortos/invertidos (avgL={avgL:F2}/{yawL:+0;-0}°, avgR={avgR:F2}/{yawR:+0;-0}°)");
+                            if ((clipName == "Run" || clipName == "Walk" || clipName == "Idle") && (Mathf.Abs(yawL) > 18f || Mathf.Abs(yawR) > 18f))
+                                issues.Add($"Retarget {clipName} pé virado lateralmente (yawL={yawL:+0.0;-0.0}°, yawR={yawR:+0.0;-0.0}°)");
                         }
 
                         if (verbose)
@@ -202,22 +206,28 @@ namespace CarretaJoy.EditorTools
             if (AssetDatabase.IsValidFolder("Assets/Resources/Animations"))
             {
                 int animOk = 0;
+                int copiedCount = 0;
                 foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { "Assets/Resources/Animations" }))
                 {
                     string p = AssetDatabase.GUIDToAssetPath(guid);
                     if (!p.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase)) continue;
-                    var av = AssetDatabase.LoadAssetAtPath<Avatar>(p);
+                    var mi = AssetImporter.GetAtPath(p) as ModelImporter;
+                    bool isCopy = mi != null && mi.avatarSetup == ModelImporterAvatarSetup.CopyFromOther;
+                    var av = isCopy ? mi.sourceAvatar : AssetDatabase.LoadAssetAtPath<Avatar>(p);
                     var clip = LoadFirstClip(p);
+                    if (isCopy && av != null) copiedCount++;
+                    if (p.EndsWith("/Run.fbx", StringComparison.OrdinalIgnoreCase))
+                        report.AppendLine($"[SkeletonDiagnosis] Run.fbx avatarSetup={mi?.avatarSetup} avatar={(av != null ? av.name : "null")} valid={av != null && av.isValid && av.isHuman}");
                     if (av == null || !av.isValid || !av.isHuman || clip == null)
                     {
                         totalCritical++;
-                        string line = $"[SkeletonDiagnosis] ERRO Anim {p}: avatarValid={av != null && av.isValid && av.isHuman} clip={(clip != null ? clip.name : "null")}";
+                        string line = $"[SkeletonDiagnosis] ERRO Anim {p}: avatarSetup={mi?.avatarSetup} avatarValid={av != null && av.isValid && av.isHuman} clip={(clip != null ? clip.name : "null")}";
                         report.AppendLine(line);
                         Debug.LogError(line);
                     }
                     else animOk++;
                 }
-                report.AppendLine($"[SkeletonDiagnosis] Animations: {animOk} clipes/avatares Humanoid válidos");
+                report.AppendLine($"[SkeletonDiagnosis] Animations: {animOk} clipes/avatares Humanoid válidos ({copiedCount} usando T-pose Avatar dedicado)");
             }
 
             report.AppendLine($"[SkeletonDiagnosis] Total: {totalCritical} erro(s) crítico(s) em {Characters.Length} personagens");
@@ -283,7 +293,7 @@ namespace CarretaJoy.EditorTools
             }
         }
 
-        static (float avgL, float avgR, float yawL, float yawR) SampleClipFootAlignment(Animator animator, AnimationClip clip, int samples)
+        static (float avgL, float avgR, float yawL, float yawR, string frameLog) SampleClipFootAlignment(Animator animator, AnimationClip clip, int samples, bool logFrames = false)
         {
             var graph = PlayableGraph.Create("Diag_" + clip.name);
             try
@@ -300,11 +310,14 @@ namespace CarretaJoy.EditorTools
                 var rFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
                 var lToes = animator.GetBoneTransform(HumanBodyBones.LeftToes);
                 var rToes = animator.GetBoneTransform(HumanBodyBones.RightToes);
+                var lSh = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+                var rSh = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
                 if (lUp == null || rUp == null || lFoot == null || rFoot == null || lToes == null || rToes == null)
-                    return (0f, 0f, 0f, 0f);
+                    return (0f, 0f, 0f, 0f, null);
 
                 float sumL = 0f, sumR = 0f, sumYawL = 0f, sumYawR = 0f;
                 int count = 0, cntL = 0, cntR = 0;
+                var sb = logFrames ? new StringBuilder() : null;
                 float len = Mathf.Max(0.05f, clip.length);
                 for (int i = 0; i < samples; i++)
                 {
@@ -320,17 +333,38 @@ namespace CarretaJoy.EditorTools
 
                     Vector3 lf = lToes.position - lFoot.position;
                     Vector3 rf = rToes.position - rFoot.position;
+                    float lFlat = new Vector2(lf.x, lf.z).magnitude;
+                    float rFlat = new Vector2(rf.x, rf.z).magnitude;
+                    float lTot = Mathf.Max(1e-4f, lf.magnitude);
+                    float rTot = Mathf.Max(1e-4f, rf.magnitude);
                     float ld = FlatDot(lf, bodyFwd);
                     float rd = FlatDot(rf, bodyFwd);
+                    float ly = SignedOutYaw(lf, bodyFwd, -rightAxis);
+                    float ry = SignedOutYaw(rf, bodyFwd, rightAxis);
                     sumL += ld;
                     sumR += rd;
-                    if (ld > 0.3f) { sumYawL += SignedOutYaw(lf, bodyFwd, -rightAxis); cntL++; }
-                    if (rd > 0.3f) { sumYawR += SignedOutYaw(rf, bodyFwd, rightAxis); cntR++; }
+                    // Mede yaw apenas quando o pé está majoritariamente horizontal e para frente (não apontado verticalmente para baixo no ar)
+                    if (ld > 0.5f && lFlat / lTot > 0.45f) { sumYawL += ly; cntL++; }
+                    if (rd > 0.5f && rFlat / rTot > 0.45f) { sumYawR += ry; cntR++; }
+                    if (sb != null)
+                    {
+                        float torsoTw = 0f;
+                        if (lSh != null && rSh != null)
+                        {
+                            Vector3 shR = rSh.position - lSh.position; shR.y = 0f;
+                            if (shR.sqrMagnitude > 1e-6f)
+                            {
+                                Vector3 shFwd = Vector3.Cross(shR.normalized, Vector3.up).normalized;
+                                torsoTw = SignedOutYaw(shFwd, bodyFwd, rightAxis);
+                            }
+                        }
+                        sb.Append($"[f{i}:L={ld:F2}/{ly:+0;-0}°,R={rd:F2}/{ry:+0;-0}°,tw={torsoTw:+0;-0}°] ");
+                    }
                     count++;
                 }
                 return count > 0
-                    ? (sumL / count, sumR / count, cntL > 0 ? sumYawL / cntL : 0f, cntR > 0 ? sumYawR / cntR : 0f)
-                    : (0f, 0f, 0f, 0f);
+                    ? (sumL / count, sumR / count, cntL > 0 ? sumYawL / cntL : 0f, cntR > 0 ? sumYawR / cntR : 0f, sb?.ToString())
+                    : (0f, 0f, 0f, 0f, null);
             }
             finally
             {

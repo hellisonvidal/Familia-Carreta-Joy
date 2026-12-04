@@ -11,6 +11,7 @@ namespace CarretaJoy.EditorTools
     public class ImportRules : AssetPostprocessor
     {
         static bool IsChar(string p) => p.Contains("/Resources/Characters/") || p.Contains("/Resources/People/");
+        static bool IsAnimAvatar(string p) => p.Contains("/AnimAvatars/");
         static bool IsAnim(string p) => p.Contains("/Resources/Animations/");
         static bool IsVehicle(string p) => p.Contains("/Resources/Vehicles/") || p.Contains("/Resources/Traffic/");
 
@@ -21,6 +22,40 @@ namespace CarretaJoy.EditorTools
             "Charleston_Loop", "Russa_Loop", "Salsa_Loop", "Acenar_Loop", "Chamar_Loop",
             "Conversa_Loop", "Agachado_Loop", "Sentado_Loop", "Moonwalk"
         };
+
+        static readonly string[] LivresRig53 = {
+            "Agachado_Loop", "Danca2_Loop", "PuloAr_Loop", "Rolamento", "Sprint_Loop"
+        };
+        static readonly string[] LivresRig65 = {
+            "Conversa_Loop", "Passeio_Loop", "Sentado_Loop"
+        };
+        static readonly string[] LivresArm = {
+            "Chamar_Loop", "Deslize_Fim", "Deslize_Inicio", "Deslize_Loop",
+            "Escalar", "Ninja_Fim", "Ninja_Inicio", "Ninja_Loop"
+        };
+
+        /// <summary>
+        /// Retorna o caminho do FBX de T-pose puro (com BindPose real e zero animação) correspondente
+        /// à hierarquia da animação. Evita que o Unity gere um Avatar torto a partir do Frame 0
+        /// (ex: Run.fbx começa com joelho esquerdo dobrado a -132,8° e tronco torcido em sprint!).
+        /// </summary>
+        public static string GetAnimSourceAvatarPath(string assetPath)
+        {
+            string fn = System.IO.Path.GetFileNameWithoutExtension(assetPath);
+            if (fn == "Run" || fn == "Walk")
+                return "Assets/AnimAvatars/Mixamo_Armature_TPose.fbx";
+            if (fn == "Jump" || fn == "Mortal" || fn == "Flip" || fn == "RunToFlip")
+                return "Assets/Resources/Animations/Idle.fbx";
+            if (fn == "Danca_Gangnam")
+                return "Assets/AnimAvatars/Gangnam_TPose.fbx";
+            if (assetPath.Contains("/Animations/Livres/"))
+            {
+                if (LivresRig53.Contains(fn)) return "Assets/AnimAvatars/Livres_Rig53_TPose.fbx";
+                if (LivresRig65.Contains(fn)) return "Assets/AnimAvatars/Livres_Rig65_TPose.fbx";
+                if (LivresArm.Contains(fn))   return "Assets/AnimAvatars/Livres_Arm_TPose.fbx";
+            }
+            return null;
+        }
 
         void OnPreprocessModel()
         {
@@ -43,11 +78,30 @@ namespace CarretaJoy.EditorTools
                 mi.isReadable = false;
                 mi.skinWeights = ModelImporterSkinWeights.Standard;
             }
-            else if (IsAnim(assetPath))
+            else if (IsAnimAvatar(assetPath))
             {
+                // FBXs de referência em T-pose pura (fora de Resources/ -> 0 bytes no APK) usados como sourceAvatar das animações
                 mi.animationType = ModelImporterAnimationType.Human;
                 mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
                 mi.sourceAvatar = null;
+                mi.importAnimation = false;
+                mi.materialImportMode = ModelImporterMaterialImportMode.None;
+            }
+            else if (IsAnim(assetPath))
+            {
+                mi.animationType = ModelImporterAnimationType.Human;
+                string refPath = GetAnimSourceAvatarPath(assetPath);
+                Avatar refAv = !string.IsNullOrEmpty(refPath) ? AssetDatabase.LoadAssetAtPath<Avatar>(refPath) : null;
+                if (refAv != null && refAv.isValid && refAv.isHuman)
+                {
+                    mi.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
+                    mi.sourceAvatar = refAv;
+                }
+                else
+                {
+                    mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                    mi.sourceAvatar = null;
+                }
                 mi.importAnimation = true;
                 mi.materialImportMode = ModelImporterMaterialImportMode.None;
                 mi.animationCompression = ModelImporterAnimationCompression.Optimal;
@@ -107,6 +161,27 @@ namespace CarretaJoy.EditorTools
                 c.lockRootPositionXZ = false; c.keepOriginalPositionXZ = false;
             }
             mi.clipAnimations = clips;
+        }
+
+        void OnPostprocessAnimation(GameObject root, AnimationClip clip)
+        {
+            if (!IsAnim(assetPath) || clip == null) return;
+            string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
+            if (file != "Run" && file != "Walk" && file != "Sprint_Loop" && file != "Passeio_Loop") return;
+
+            // Zera qualquer torção lateral residual (Twist In-Out / Foot In-Out) nas pernas e pés
+            // durante corrida e caminhada, preservando 100% da flexão Front-Back, joelhos e tornozelos
+            foreach (var b in AnimationUtility.GetCurveBindings(clip))
+            {
+                string n = b.propertyName;
+                if (n == "Left Upper Leg Twist In-Out" || n == "Right Upper Leg Twist In-Out"
+                 || n == "Left Lower Leg Twist In-Out" || n == "Right Lower Leg Twist In-Out"
+                 || n == "Left Foot Twist In-Out"      || n == "Right Foot Twist In-Out"
+                 || n == "Left Foot In-Out"            || n == "Right Foot In-Out")
+                {
+                    AnimationUtility.SetEditorCurve(clip, b, AnimationCurve.Constant(0f, clip.length, 0f));
+                }
+            }
         }
 
         void OnPreprocessAudio()

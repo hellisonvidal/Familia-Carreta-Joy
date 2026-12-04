@@ -18,8 +18,8 @@ namespace CarretaJoy.EditorTools
     /// </summary>
     public static class Builder
     {
-        public const string VERSION = "0.10.40";
-        public const int VERSION_CODE = 54;
+        public const string VERSION = "0.10.41";
+        public const int VERSION_CODE = 55;
         const string SCENE = "Assets/Scenes/Main.unity";
 
         [MenuItem("Carreta Joy/Preparar projeto")]
@@ -36,7 +36,21 @@ namespace CarretaJoy.EditorTools
             if (File.Exists(oldRefAvatar))
                 AssetDatabase.DeleteAsset(oldRefAvatar);
 
-            // Reimporta modelos, animações e mídia garantindo aplicação limpa das ImportRules (CreateFromThisModel)
+            // 1. Importa PRIMEIRO os Avatares T-pose puros das animações e Idle.fbx para que
+            //    CopyFromOther nas animações sempre encontre o sourceAvatar válido (inclusive em cache frio!)
+            if (AssetDatabase.IsValidFolder("Assets/AnimAvatars"))
+            {
+                foreach (var guid in AssetDatabase.FindAssets("", new[] { "Assets/AnimAvatars" }))
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    if (!string.IsNullOrEmpty(path) && !AssetDatabase.IsValidFolder(path))
+                        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                }
+            }
+            if (File.Exists("Assets/Resources/Animations/Idle.fbx"))
+                AssetDatabase.ImportAsset("Assets/Resources/Animations/Idle.fbx", ImportAssetOptions.ForceUpdate);
+
+            // 2. Reimporta modelos, animações e mídia garantindo aplicação limpa das ImportRules
             foreach (var dir in new[] {
                 "Assets/Resources/Characters", "Assets/Resources/People", "Assets/Resources/Animations",
                 "Assets/Resources/Vehicles", "Assets/Resources/Traffic", "Assets/Resources/Houses",

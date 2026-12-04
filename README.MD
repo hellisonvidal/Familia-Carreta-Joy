@@ -2,7 +2,7 @@
 
 Jogo 3D para Android feito em **Unity 6** (URP), com gráficos melhores. Package name unificado: `com.familia.carretajoy` (permite atualização in-place do app antigo).
 
-## Versão atual: **v0.10.40**
+## Versão atual: **v0.10.41**
 
 ### Principais recursos
 
@@ -24,13 +24,14 @@ Jogo 3D para Android feito em **Unity 6** (URP), com gráficos melhores. Package
 - **Pessoas com proporção humana** (Universal Base Characters CC0), com roupas, tons de pele e cabelos variados
 - **Sons de torcida, palmas e gritos**; 10 músicas CC0 (funk, disco, house, dance, jazz)
 - **Modo seguro** ao dirigir (~15 km/h)
-- **Esqueletos simétricos, pernas retas e pés alinhados** em todos os 9 personagens e 35 animações (avatares Humanoid `CreateFromThisModel`, articulações centralizadas no volume real do corpo, pés nivelados em `Z=0` lado a lado, cabeças/colunas/braços simétricos e pesos cruzados limpos)
+- **Esqueletos simétricos, pernas retas e pés alinhados** em todos os 9 personagens e 35 animações (avatares Humanoid `CreateFromThisModel` nos personagens e avatares T-pose puros com `BindPose` dedicados para as animações, impedindo distorção na corrida)
 - **Desvio de paredes** de prédios com SphereCast, destravamento automático da turma
 
 ### Histórico recente
 
 | Versão | Mudanças principais |
 |--------|---------------------|
+| **0.10.41** | Corrigidos pés virando e corpo distorcendo durante a **corrida**: criados Avatares T-pose puros com `BindPose` real em `Assets/AnimAvatars/` (fora de `Resources/`, 0 bytes no APK) aplicados via `CopyFromOther` em `Run`/`Walk`/`Flip`/`RunToFlip`/`Gangnam`/`Livres` (impedindo o Unity de gerar o Avatar da corrida a partir do Frame 0 com joelho esquerdo a `-132,8°` e tronco torcido), suavizada a torção exagerada de tronco/cabeça em `Run.fbx`, zeradas curvas residuais `Twist In-Out` / `Foot In-Out` em `ImportRules.cs` e adicionada trava de CI para ângulo dos pés durante a corrida |
 | **0.10.40** | Revisão estrutural completa dos esqueletos de todos os 9 personagens: cabeças e colunas endireitadas (`Chapolin 26°→0°`, `Arthur 21°→0°`, `Afonso`, etc.), joelhos centralizados no eixo real das pernas (`Chaves`, `Fofão`, `Máscara`, `Aranha`, `Capitão`, `Hulk`), pés adiantados/flutuantes alinhados lado a lado em `Z=0` (`Aranha 10 cm→0`, `Capitão 8,7 cm→0` + tornozelo nivelado + `LeftToeBase` horizontal, `Hulk 5,5 cm→0`, `Chapolin` sem `hipYaw`, `Fofão`, `Máscara`), braços/ombros simetrizados (`Chapolin` cotovelo direito + pesos reajustados, `Afonso` ombros alinhados), `footPitch` padronizado em `34,7°`, pesos cruzados limpos e helper bones `headfront`/`Bone_045-046` removidos |
 | **0.10.39** | Atualizador in-game corrigido no Android 8–16 (`CarretaInstallReceiver` explícito p/ `FLAG_MUTABLE`, keystore fixo restaurado, `User-Agent` + fallback `releases.atom`, barra de progresso nos Ajustes) e tênis/botas virados para dentro endireitados na malha 3D (Afonso `-24°→+2°`, Arthur, Chapolin, Aranha, Máscara, Chaves e Fofão) |
 | **0.10.38** | Correção definitiva dos pés virados para trás e do build CI (`CreateFromThisModel` limpo, T-pose nas 28 animações Livres/CMU/Gangnam, limpeza de pesos cruzados entre joelhos, bota esquerda nivelada em Aranha/Capitão, cabeça do Hulk endireitada, diagnóstico real em world-space + `PlayableGraph` no CI, Android API 26+, e correções de controle/música/cidade/festa/atualizador) |
