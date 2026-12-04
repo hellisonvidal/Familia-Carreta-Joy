@@ -256,6 +256,31 @@ namespace CarretaJoy.EditorTools
                 issues.Add($"{stage}: pé esquerdo virado (dot={lDot:F2} < {minFootDot:F2}, yaw={lYaw:+0.0;-0.0}°)");
             if (rDot < minFootDot)
                 issues.Add($"{stage}: pé direito virado (dot={rDot:F2} < {minFootDot:F2}, yaw={rYaw:+0.0;-0.0}°)");
+
+            if (expectForwardZ)
+            {
+                float hipYaw = Mathf.Abs(SignedOutYaw(bodyFwd, Vector3.forward, Vector3.right));
+                if (hipYaw > 5f)
+                    issues.Add($"{stage}: quadril torto em yaw ({hipYaw:F1}° > 5°)");
+
+                float ankleDy = Mathf.Abs(lFoot.position.y - rFoot.position.y);
+                if (ankleDy > 0.015f)
+                    issues.Add($"{stage}: tornozelos desnivelados (diff={ankleDy:F3}m > 0.015m)");
+
+                var lArm = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+                var rArm = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+                var lElb = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+                var rElb = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+                if (lArm != null && rArm != null && lElb != null && rElb != null)
+                {
+                    float lLen = Vector3.Distance(lArm.position, lElb.position);
+                    float rLen = Vector3.Distance(rArm.position, rElb.position);
+                    float maxLen = Mathf.Max(0.05f, Mathf.Max(lLen, rLen));
+                    float armDiff = Mathf.Abs(lLen - rLen) / maxLen;
+                    if (armDiff > 0.15f)
+                        issues.Add($"{stage}: braços assimétricos (L={lLen:F3}m R={rLen:F3}m, diff={armDiff * 100f:F0}%)");
+                }
+            }
         }
 
         static (float avgL, float avgR, float yawL, float yawR) SampleClipFootAlignment(Animator animator, AnimationClip clip, int samples)
