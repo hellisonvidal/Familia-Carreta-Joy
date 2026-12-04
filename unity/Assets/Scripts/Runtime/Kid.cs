@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.Playables;
@@ -470,6 +471,41 @@ namespace CarretaJoy
             // histerese curta evita piscar a pose de queda em pequenas descidas/meios-fios
             bool animGrounded = Grounded || (airT < 0.14f && vel.y <= 0.5f);
             anim.Update(dt, HorizontalSpeed, Height, animGrounded, Dancing, Trick != null);
+        }
+
+        // ---- anti-afundar na dança: mantém o ponto mais baixo dos pés/dedos na altura que eles têm parados ----
+        Transform[] soles; float soleBase = float.NaN, danceLift, modelBaseY = float.NaN;
+
+        float LowestSoleY()
+        {
+            if (soles == null)
+            {
+                var an = model != null ? model.GetComponent<Animator>() : null;
+                if (an == null || !an.isHuman) { soles = new Transform[0]; return 0; }
+                var l = new List<Transform>();
+                foreach (var hb in new[] { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot, HumanBodyBones.LeftToes, HumanBodyBones.RightToes })
+                { var t = an.GetBoneTransform(hb); if (t != null) l.Add(t); }
+                soles = l.ToArray();
+            }
+            float y = float.MaxValue;
+            foreach (var t in soles) y = Mathf.Min(y, t.position.y);
+            return y == float.MaxValue ? 0 : y;
+        }
+
+        void LateUpdate()
+        {
+            if (model == null || climbT >= 0) return;
+            if (float.IsNaN(modelBaseY)) modelBaseY = model.localPosition.y;
+            float rel = LowestSoleY() - danceLift - transform.position.y;
+            if (soles == null || soles.Length == 0) return;
+            if (!Dancing && Trick == null && Grounded && HorizontalSpeed < 0.1f)
+                soleBase = float.IsNaN(soleBase) ? rel : Mathf.Lerp(soleBase, rel, 0.1f);
+            float want = 0f;
+            if (Dancing && Trick == null && Grounded && !float.IsNaN(soleBase))
+                want = Mathf.Clamp(soleBase - rel, 0f, Height * 0.4f);
+            danceLift = Mathf.Lerp(danceLift, want, 1 - Mathf.Exp(-Time.deltaTime * (want > danceLift ? 25f : 12f)));
+            if (danceLift < 0.0005f) danceLift = 0f;
+            var lp = model.localPosition; lp.y = modelBaseY + danceLift; model.localPosition = lp;
         }
 
         void PushOutOfTruck()

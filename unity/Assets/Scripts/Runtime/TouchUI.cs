@@ -235,37 +235,23 @@ namespace CarretaJoy
             foreach (var b in B.Values)
             {
                 if (!b.visible) continue;
-                var c = b.color; c.a = b.held ? 0.95f : 0.72f;
-                if (b.toggled) c = Color.Lerp(c, Color.white, 0.35f);
-                GUI.color = new Color(0, 0, 0, 0.25f);
-                GUI.DrawTexture(new Rect(b.r.x + 0.5f * u, b.r.y + 0.7f * u, b.r.width, b.r.height), b.round ? circle : rrect);
-                GUI.color = c;
-                if (b.round) GUI.DrawTexture(b.r, circle);
-                else GUI.DrawTexture(b.r, rrect, ScaleMode.StretchToFill, true, 0, c, 0, 2.2f * u);
-                GUI.color = Color.white;
-                // o texto cabe sempre em uma linha
-                float maxW = b.r.width * (b.round ? 0.86f : 0.9f);
-                label.fontSize = Mathf.RoundToInt(Mathf.Min(3.4f * u, maxW / Mathf.Max(3, b.label.Length) * 1.65f));
-                Shadowed(b.r, b.label, label);
+                DrawButton(b);
             }
 
-            // joystick
+            // joystick moderno: anel de vidro + manete com brilho
             if (joyFinger >= 0)
             {
                 float R = 13 * u;
-                GUI.color = new Color(1, 1, 1, 0.25f);
-                GUI.DrawTexture(new Rect(joyOrigin.x - R, joyOrigin.y - R, 2 * R, 2 * R), circle);
-                GUI.color = new Color(1, 1, 1, 0.75f);
+                Glass(new Rect(joyOrigin.x - R, joyOrigin.y - R, 2 * R, 2 * R), new Color(1, 1, 1, 0.10f), new Color(1, 1, 1, 0.55f), 0.35f * u);
                 var k = joyOrigin + new Vector2(Move.x, -Move.y) * R;
-                GUI.DrawTexture(new Rect(k.x - 5 * u, k.y - 5 * u, 10 * u, 10 * u), circle);
-                GUI.color = Color.white;
+                float ks = 5.5f * u;
+                Glass(new Rect(k.x - ks, k.y - ks, 2 * ks, 2 * ks), new Color(1, 1, 1, 0.80f), new Color(1, 1, 1, 0.95f), 0.25f * u);
             }
             else if (Application.isMobilePlatform)
             {
-                GUI.color = new Color(1, 1, 1, 0.12f);
                 float R = 11 * u; var o = new Vector2(ox + 20 * u, oy + sh - 22 * u);
-                GUI.DrawTexture(new Rect(o.x - R, o.y - R, 2 * R, 2 * R), circle);
-                GUI.color = Color.white;
+                Glass(new Rect(o.x - R, o.y - R, 2 * R, 2 * R), new Color(1, 1, 1, 0.05f), new Color(1, 1, 1, 0.22f), 0.3f * u);
+                Glass(new Rect(o.x - 3.5f * u, o.y - 3.5f * u, 7 * u, 7 * u), new Color(1, 1, 1, 0.16f), new Color(1, 1, 1, 0.0f), 0f);
             }
 
             label.fontSize = Mathf.RoundToInt(3.4f * u);
@@ -291,6 +277,37 @@ namespace CarretaJoy
                 Shadowed(new Rect(0, Screen.height * 0.28f, Screen.width, 10 * u), Toast, big);
                 GUI.color = c;
             }
+        }
+
+        // retângulo/círculo arredondado nítido em qualquer tamanho (raio = metade do menor lado => pílula/círculo)
+        static void Glass(Rect r, Color fill, Color ring, float ringW)
+        {
+            float rad = Mathf.Min(r.width, r.height) * 0.5f;
+            GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, fill, 0, rad);
+            if (ringW > 0 && ring.a > 0.01f)
+                GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, ring, ringW, rad);
+        }
+
+        void DrawButton(Btn b)
+        {
+            var acc = b.color;
+            var r = b.r;
+            if (b.held) { float sh2 = r.width * 0.05f; r = new Rect(r.x + sh2, r.y + sh2, r.width - 2 * sh2, r.height - 2 * sh2); }
+            // sombra suave
+            Glass(new Rect(r.x, r.y + 0.8f * u, r.width, r.height), new Color(0, 0, 0, 0.22f), Color.clear, 0);
+            // vidro escuro com leve tom da cor do botão
+            var dark = Color.Lerp(new Color(0.05f, 0.06f, 0.11f), acc, b.toggled ? 0.55f : b.held ? 0.38f : 0.16f);
+            dark.a = b.held ? 0.80f : 0.55f;
+            var ring = Color.Lerp(acc, Color.white, b.held || b.toggled ? 0.35f : 0.1f); ring.a = 0.95f;
+            Glass(r, dark, ring, Mathf.Max(1.5f, 0.5f * u));
+            // brilho superior discreto
+            float hh = r.height * 0.40f, inset = Mathf.Min(r.width, r.height) * 0.14f;
+            Glass(new Rect(r.x + inset, r.y + r.height * 0.07f, r.width - 2 * inset, hh), new Color(1, 1, 1, 0.07f), Color.clear, 0);
+            GUI.color = Color.white;
+            // o texto cabe sempre em uma linha
+            float maxW = r.width * (b.round ? 0.84f : 0.88f);
+            label.fontSize = Mathf.RoundToInt(Mathf.Min(3.4f * u, maxW / Mathf.Max(3, b.label.Length) * 1.65f));
+            Shadowed(r, b.label, label);
         }
 
         void DrawMap(Rect r, float span)
