@@ -50,6 +50,7 @@ namespace CarretaJoy.EditorTools
                 return "Assets/AnimAvatars/Gangnam_TPose.fbx";
             if (assetPath.Contains("/Animations/Livres/"))
             {
+                if (fn == "Agachado_Loop") return null; // Avatar próprio: o T-pose compartilhado inverteu o pé direito
                 if (LivresRig53.Contains(fn)) return "Assets/AnimAvatars/Livres_Rig53_TPose.fbx";
                 if (LivresRig65.Contains(fn)) return "Assets/AnimAvatars/Livres_Rig65_TPose.fbx";
                 if (LivresArm.Contains(fn))   return "Assets/AnimAvatars/Livres_Arm_TPose.fbx";
