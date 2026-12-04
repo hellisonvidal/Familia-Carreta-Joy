@@ -2,7 +2,7 @@
 
 Jogo 3D para Android feito em **Unity 6** (URP), com gráficos melhores. Package name unificado: `com.familia.carretajoy` (permite atualização in-place do app antigo).
 
-## Versão atual: **v0.10.38**
+## Versão atual: **v0.10.39**
 
 ### Principais recursos
 
@@ -16,7 +16,7 @@ Jogo 3D para Android feito em **Unity 6** (URP), com gráficos melhores. Package
 - **Carreta segue o percurso sozinha** e a turma vai em cima dançando (ou: me seguem / parados)
 - **Seletor de personagens com fotos**; botões ANDAR, CORRER e MANOBRAS
 - **Controle de videogame** (Xbox, PlayStation e genéricos) no jogo e nos menus
-- **Atualização por dentro do jogo** (menu inicial / Ajustes): baixa e instala sem navegador
+- **Atualização por dentro do jogo** (menu inicial / Ajustes): baixa e instala sem navegador (compatível Android 8–16 e Windows)
 - **5 danças** (Gangnam, Balanço, Charleston, Dança russa, Salsa): dançando, os botões de manobra trocam o estilo
 - **Combos**: dois botões seguidos viram ESTRELA, REVERSÃO, GIRO NO AR, MORTAL LATERAL, CHUTE VOADOR, BREAK, MOONWALK
 - **Gente na cidade**: pessoas passeando, conversando e dançando quando a carreta passa; gente sentada nos bancos da carreta
@@ -24,13 +24,14 @@ Jogo 3D para Android feito em **Unity 6** (URP), com gráficos melhores. Package
 - **Pessoas com proporção humana** (Universal Base Characters CC0), com roupas, tons de pele e cabelos variados
 - **Sons de torcida, palmas e gritos**; 10 músicas CC0 (funk, disco, house, dance, jazz)
 - **Modo seguro** ao dirigir (~15 km/h)
-- **Pernas retas e pés para a frente** em todos os 9 personagens e em todas as 35 animações (avatares Humanoid gerados diretamente do bind pose real `CreateFromThisModel`, T-pose aplicada às 28 animações Livres/CMU/Gangnam, pesos cruzados nos joelhos limpos e botas de Aranha/Capitão niveladas)
+- **Pernas retas e pés para a frente** em todos os 9 personagens e em todas as 35 animações (avatares Humanoid gerados diretamente do bind pose real `CreateFromThisModel`, T-pose aplicada às 28 animações Livres/CMU/Gangnam, pesos cruzados nos joelhos limpos, tênis/botas virados para dentro endireitados na malha 3D e botas de Aranha/Capitão niveladas)
 - **Desvio de paredes** de prédios com SphereCast, destravamento automático da turma
 
 ### Histórico recente
 
 | Versão | Mudanças principais |
 |--------|---------------------|
+| **0.10.39** | Atualizador in-game corrigido no Android 8–16 (`CarretaInstallReceiver` explícito p/ `FLAG_MUTABLE`, keystore fixo restaurado, `User-Agent` + fallback `releases.atom`, barra de progresso nos Ajustes) e tênis/botas virados para dentro endireitados na malha 3D (Afonso `-24°→+2°`, Arthur, Chapolin, Aranha, Máscara, Chaves e Fofão) |
 | **0.10.38** | Correção definitiva dos pés virados para trás e do build CI (`CreateFromThisModel` limpo, T-pose nas 28 animações Livres/CMU/Gangnam, limpeza de pesos cruzados entre joelhos, bota esquerda nivelada em Aranha/Capitão, cabeça do Hulk endireitada, diagnóstico real em world-space + `PlayableGraph` no CI, Android API 26+, e correções de controle/música/cidade/festa/atualizador) |
 | **0.10.14** | Avatar de referência único (CopyFromOther) para 9 personagens; aliases Mixamo/Quaternius expandidos; match parcial |
 | **0.10.13** | Skeleton hierarchy completa (Hips→Spine→Head, ombros→braços, pernas→dedos); proporções corporais corretas |

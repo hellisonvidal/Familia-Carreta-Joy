@@ -2,11 +2,10 @@ package com.familia.carretajoy;
 
 import android.app.Activity;
 import android.app.PendingIntent;
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -15,22 +14,30 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.ref.WeakReference;
 
 /**
  * Atualizador da Carreta Joy 3D: instala o APK novo pela API oficial do Android (PackageInstaller).
- * Com a mesma assinatura e versão maior, não dá "app não instalado". No Android 12+, quando o
- * próprio jogo é quem instalou a versão atual, a atualização seguinte nem pede confirmação.
+ * Usa BroadcastReceiver explícito (CarretaInstallReceiver) registrado no AndroidManifest para
+ * compatibilidade total com Android 8 até Android 16 (targetSdkVersion 36 / FLAG_MUTABLE).
  */
 public class CarretaUpdater {
     public static volatile String status = "";
-    private static BroadcastReceiver receiver;
+    private static volatile WeakReference<Activity> activityRef = new WeakReference<>(null);
+
+    static Activity getActivity() {
+        WeakReference<Activity> ref = activityRef;
+        return ref != null ? ref.get() : null;
+    }
 
     public static boolean canInstall(Activity a) {
+        if (a == null) return false;
         if (Build.VERSION.SDK_INT >= 26) return a.getPackageManager().canRequestPackageInstalls();
         return true;
     }
 
     public static void openInstallPermission(Activity a) {
+        if (a == null) return;
         try {
             Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.getPackageName()));
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -43,62 +50,72 @@ public class CarretaUpdater {
     public static String getStatus() { return status; }
 
     public static void install(final Activity a, final String path) {
+        if (a == null) {
+            status = "erro: Activity indisponível";
+            return;
+        }
+        activityRef = new WeakReference<>(a);
         status = "preparando";
         new Thread(new Runnable() {
             public void run() {
+                PackageInstaller pi = null;
+                PackageInstaller.Session session = null;
+                int sessionId = -1;
+                InputStream in = null;
+                OutputStream out = null;
                 try {
-                    final Context appCtx = a.getApplicationContext();
-                    final String action = appCtx.getPackageName() + ".INSTALL_STATUS";
-                    synchronized (CarretaUpdater.class) {
-                        if (receiver == null) {
-                            receiver = new BroadcastReceiver() {
-                                @Override
-                                public void onReceive(Context c, Intent it) {
-                                    int st = it.getIntExtra(PackageInstaller.EXTRA_STATUS, -999);
-                                    if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                                        Intent confirm = it.getParcelableExtra(Intent.EXTRA_INTENT);
-                                        if (confirm != null) {
-                                            confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                                            appCtx.startActivity(confirm);
-                                            status = "confirmar";
-                                        }
-                                    } else if (st == PackageInstaller.STATUS_SUCCESS) {
-                                        status = "ok";
-                                    } else {
-                                        String msg = it.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-                                        status = "erro: " + st + " " + (msg == null ? "" : msg);
-                                    }
-                                }
-                            };
-                            IntentFilter f = new IntentFilter(action);
-                            if (Build.VERSION.SDK_INT >= 33) appCtx.registerReceiver(receiver, f, Context.RECEIVER_EXPORTED);
-                            else appCtx.registerReceiver(receiver, f);
-                        }
-                    }
-                    PackageInstaller pi = a.getPackageManager().getPackageInstaller();
-                    PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-                    p.setAppPackageName(a.getPackageName());
-                    if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
-                    int id = pi.createSession(p);
-                    PackageInstaller.Session s = pi.openSession(id);
                     File file = new File(path);
-                    InputStream in = new FileInputStream(file);
-                    OutputStream out = s.openWrite("base.apk", 0, file.length());
+                    if (!file.exists() || file.length() < 1024 * 1024) {
+                        status = "erro: arquivo APK incompleto ou não encontrado";
+                        return;
+                    }
+                    Context appCtx = a.getApplicationContext();
+                    pi = appCtx.getPackageManager().getPackageInstaller();
+                    PackageInstaller.SessionParams params =
+                            new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                    params.setAppPackageName(appCtx.getPackageName());
+                    params.setSize(file.length());
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        params.setInstallReason(PackageManager.INSTALL_REASON_USER);
+                    }
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+                    }
+                    sessionId = pi.createSession(params);
+                    session = pi.openSession(sessionId);
+
+                    in = new FileInputStream(file);
+                    out = session.openWrite("base.apk", 0, file.length());
                     byte[] buf = new byte[1 << 16];
                     int n;
-                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                    s.fsync(out);
-                    out.close();
-                    in.close();
-                    Intent it = new Intent(action).setPackage(a.getPackageName());
+                    while ((n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                    }
+                    session.fsync(out);
+                    out.close(); out = null;
+                    in.close(); in = null;
+
+                    // Intent explícito (com ComponentName): obrigatório para FLAG_MUTABLE no Android 14+ (API 34+)
+                    Intent it = new Intent(appCtx, CarretaInstallReceiver.class);
+                    it.setAction(appCtx.getPackageName() + ".INSTALL_STATUS");
                     int flags = PendingIntent.FLAG_UPDATE_CURRENT;
                     if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
-                    PendingIntent pend = PendingIntent.getBroadcast(a, id, it, flags);
-                    s.commit(pend.getIntentSender());
-                    s.close();
+                    PendingIntent pend = PendingIntent.getBroadcast(appCtx, sessionId, it, flags);
+
                     status = "instalando";
+                    session.commit(pend.getIntentSender());
+                    session.close(); session = null;
                 } catch (Exception e) {
                     status = "erro: " + e.getMessage();
+                    if (session != null) {
+                        try { session.abandon(); } catch (Exception ignored) {}
+                        try { session.close(); } catch (Exception ignored) {}
+                    } else if (pi != null && sessionId >= 0) {
+                        try { pi.abandonSession(sessionId); } catch (Exception ignored) {}
+                    }
+                } finally {
+                    if (out != null) { try { out.close(); } catch (Exception ignored) {} }
+                    if (in != null) { try { in.close(); } catch (Exception ignored) {} }
                 }
             }
         }).start();

@@ -118,16 +118,28 @@ namespace CarretaJoy
         void UpdateBox(float W, float x, float y, float w)
         {
             var up = game.updater;
-            if (up == null || w < 20 * u || !(up.Available || up.Busy && up.Progress > 0)) return;
-            var r = new Rect(x, y, w, 8 * u);
+            if (up == null || w < 20 * u || !(up.Available || up.Busy || up.Failed)) return;
+            var r = new Rect(x, y, w, 7.6f * u);
             if (up.Busy)
             {
-                GUI.color = new Color(0, 0, 0, 0.5f); GUI.DrawTexture(r, rr); GUI.color = new Color(0.3f, 0.85f, 0.4f);
-                GUI.DrawTexture(new Rect(r.x, r.y, r.width * Mathf.Clamp01(up.Progress), r.height), rr); GUI.color = Color.white;
-                lbl.alignment = TextAnchor.MiddleCenter; GUI.Label(r, up.Status, small); lbl.alignment = TextAnchor.MiddleLeft;
+                GUI.color = new Color(0, 0, 0, 0.55f); GUI.DrawTexture(r, rr);
+                GUI.color = new Color(0.3f, 0.85f, 0.4f);
+                GUI.DrawTexture(new Rect(r.x, r.y, r.width * Mathf.Clamp01(up.Progress), r.height), rr);
+                GUI.color = Color.white;
+                var oldA = small.alignment; small.alignment = TextAnchor.MiddleCenter;
+                GUI.Label(r, up.Status, small);
+                small.alignment = oldA;
             }
-            else if (B(r, "ATUALIZAR PARA " + up.Latest, true)) up.DownloadAndInstall();
-            if (!up.Busy) GUI.Label(new Rect(x, r.yMax, w, 5 * u), up.Status, small);
+            else if (up.Available)
+            {
+                if (B(r, "ATUALIZAR PARA " + up.Latest, true)) up.DownloadAndInstall();
+            }
+            else if (up.Failed)
+            {
+                if (B(r, "Tentar procurar versão", false)) up.Check();
+            }
+            if (!up.Busy && !string.IsNullOrEmpty(up.Status))
+                GUI.Label(new Rect(x, r.yMax + 0.5f * u, w, 7.5f * u), up.Status, small);
         }
 
         void Title(float W, float y, string t, string s)
@@ -206,7 +218,7 @@ namespace CarretaJoy
                     Card(new Rect(big.xMax - sh2 * 0.85f, big.yMax + 2 * u, sh2 * 0.85f, sh2), Portrait(Settings.StartChar), game.CharName(Settings.StartChar), false, false, null, false);
                 }
             }
-            UpdateBox(W, x, H - 15 * u, bw);
+            UpdateBox(W, x, H - 16.5f * u, bw);
             small.alignment = TextAnchor.LowerRight;
             GUI.Label(new Rect(0, H - 10 * u, W - 3 * u, 4.5f * u), "versão " + Application.version, small);
             GUI.Label(new Rect(0, H - 5.5f * u, W - 3 * u, 5 * u), (Pad.Connected ? "Controle: A jogar · Y personagem · X partida · LB carreta    " : "") + "Mapa: © colaboradores do OpenStreetMap", small);
@@ -404,9 +416,22 @@ namespace CarretaJoy
             if (up != null)
             {
                 float ux = W / 2 + 24 * u, uy = y + u;
-                if (!up.Busy && B(new Rect(ux, uy, 36 * u, 9 * u), up.Available ? "ATUALIZAR " + up.Latest : "Procurar versão nova", up.Available))
-                { if (up.Available) up.DownloadAndInstall(); else up.Check(); }
-                GUI.Label(new Rect(W / 2 - 60 * u, uy + 9.5f * u, 120 * u, 4.5f * u), "versão " + Application.version + "   " + up.Status, small);
+                var ur = new Rect(ux, uy, 36 * u, 9 * u);
+                if (up.Busy)
+                {
+                    GUI.color = new Color(0, 0, 0, 0.55f); GUI.DrawTexture(ur, rr);
+                    GUI.color = new Color(0.3f, 0.85f, 0.4f);
+                    GUI.DrawTexture(new Rect(ur.x, ur.y, ur.width * Mathf.Clamp01(up.Progress), ur.height), rr);
+                    GUI.color = Color.white;
+                    var oldA = small.alignment; small.alignment = TextAnchor.MiddleCenter;
+                    GUI.Label(ur, up.Progress > 0 ? Mathf.RoundToInt(up.Progress * 100) + "%" : "...", small);
+                    small.alignment = oldA;
+                }
+                else if (B(ur, up.Available ? "ATUALIZAR " + up.Latest : "Procurar versão nova", up.Available))
+                {
+                    if (up.Available) up.DownloadAndInstall(); else up.Check();
+                }
+                GUI.Label(new Rect(W / 2 - 60 * u, uy + 9.5f * u, 120 * u, 8f * u), "versão " + Application.version + "   " + up.Status, small);
             }
         }
 

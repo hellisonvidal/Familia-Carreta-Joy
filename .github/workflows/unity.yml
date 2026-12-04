@@ -59,6 +59,8 @@ jobs:
           if [ -n "$ANDROID_KEYSTORE_B64" ]; then
             echo "$ANDROID_KEYSTORE_B64" | base64 -d > keystore/debug.keystore
             echo "Keystore restaurado de ANDROID_KEYSTORE_B64"
+          elif [ -f keystore/debug.keystore ]; then
+            echo "Usando keystore fixo do repositório (keystore/debug.keystore)"
           else
             keytool -genkeypair -v -keystore keystore/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" -noprompt
             echo "Keystore de debug gerado em keystore/debug.keystore"
@@ -181,4 +183,5 @@ jobs:
             - **Novo na 0.10.5:** corrigido pé direito do Arthur torto ao andar/correr (clip `Arthur_AndarCorrer` agora passa pela limpeza de curvas `Twist`/`In-Out` nos joelhos/pés no `ImportRules.cs`, igual aos clips `Run`/`Walk`)
             - **Novo na 0.10.6:** pés centralizados em todos os personagens (joelho em `hipX` sem offset 1.02, geometria da perna reta até o tornozelo, sapatos/solas no eixo X=0 no `human.js`)
             - **Novo na 0.10.38:** corrigidos em definitivo os pés virados para trás e o build CI (restaurada importação Humanoid limpa `CreateFromThisModel` sem sobrescrever o bind pose real dos 9 personagens; T-pose rest pose aplicada em todas as 28 animações Livres/CMU/Gangnam; pesos cruzados entre joelhos limpos nos personagens; sola da bota esquerda de Aranha e Capitão nivelada no chão; cabeça do Hulk endireitada; diagnóstico real em world-space + `HumanPoseHandler` + `PlayableGraph` no CI; compatibilidade Android restaurada para API 26+, e correções de controle/música/cidade/festa da turma/atualizador)
+            - **Novo na 0.10.39:** corrigida a atualização por dentro do jogo no Android 8–16 e Windows (receiver explícito `CarretaInstallReceiver` no `AndroidManifest.xml` resolvendo o erro `FLAG_MUTABLE` no Android 14/15/16, keystore de assinatura fixo restaurado para atualizações *in-place* consistentes, cabeçalho `User-Agent` + fallback `releases.atom` sem limite de taxa 403, barra de progresso nos Ajustes e mensagens de erro claras); tênis/botas virados para dentro endireitados diretamente na malha 3D de Afonso (`-24° → +2°`), Arthur, Chapolin, Aranha, Máscara, Chaves e Fofão
             - Créditos: carros e casas Kenney (CC0), pessoas Quaternius (CC0), texturas ambientCG (CC0), sons OpenGameArt (CC0), capturas de movimento CMU (uso livre)

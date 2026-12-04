@@ -145,12 +145,12 @@ namespace CarretaJoy.EditorTools
                         animator.applyRootMotion = false;
                         foreach (var (clipName, clip) in testClips)
                         {
-                            var (avgL, avgR) = SampleClipFootAlignment(animator, clip, 5);
-                            notes.Add($"{clipName}(L={avgL:F2},R={avgR:F2})");
+                            var (avgL, avgR, yawL, yawR) = SampleClipFootAlignment(animator, clip, 5);
+                            notes.Add($"{clipName}(L={avgL:F2}/{yawL:+0;-0}°,R={avgR:F2}/{yawR:+0;-0}°)");
                             // Idle precisa apontar claramente para frente; Walk/Run/Agachado positivos; Gangnam (base aberta) nunca para trás
                             float thresh = clipName == "Idle" ? 0.35f : clipName == "Danca_Gangnam" ? -0.25f : 0.15f;
                             if (avgL < thresh || avgR < thresh)
-                                issues.Add($"Retarget {clipName} pés tortos/invertidos (avgL={avgL:F2}, avgR={avgR:F2})");
+                                issues.Add($"Retarget {clipName} pés tortos/invertidos (avgL={avgL:F2}/{yawL:+0;-0}°, avgR={avgR:F2}/{yawR:+0;-0}°)");
                         }
 
                         if (verbose)
@@ -247,15 +247,18 @@ namespace CarretaJoy.EditorTools
 
             float lDot = FlatDot(lToes.position - lFoot.position, bodyFwd);
             float rDot = FlatDot(rToes.position - rFoot.position, bodyFwd);
-            notes.Add($"{stage}(L={lDot:F2},R={rDot:F2})");
+            // Ângulo assinado: + para fora, - para dentro (pigeon-toed)
+            float lYaw = SignedOutYaw(lToes.position - lFoot.position, bodyFwd, -rightAxis);
+            float rYaw = SignedOutYaw(rToes.position - rFoot.position, bodyFwd, rightAxis);
+            notes.Add($"{stage}(L={lDot:F2}/{lYaw:+0;-0}°,R={rDot:F2}/{rYaw:+0;-0}°)");
 
             if (lDot < minFootDot)
-                issues.Add($"{stage}: pé esquerdo virado (dot={lDot:F2} < {minFootDot:F2})");
+                issues.Add($"{stage}: pé esquerdo virado (dot={lDot:F2} < {minFootDot:F2}, yaw={lYaw:+0.0;-0.0}°)");
             if (rDot < minFootDot)
-                issues.Add($"{stage}: pé direito virado (dot={rDot:F2} < {minFootDot:F2})");
+                issues.Add($"{stage}: pé direito virado (dot={rDot:F2} < {minFootDot:F2}, yaw={rYaw:+0.0;-0.0}°)");
         }
 
-        static (float avgL, float avgR) SampleClipFootAlignment(Animator animator, AnimationClip clip, int samples)
+        static (float avgL, float avgR, float yawL, float yawR) SampleClipFootAlignment(Animator animator, AnimationClip clip, int samples)
         {
             var graph = PlayableGraph.Create("Diag_" + clip.name);
             try
@@ -273,10 +276,10 @@ namespace CarretaJoy.EditorTools
                 var lToes = animator.GetBoneTransform(HumanBodyBones.LeftToes);
                 var rToes = animator.GetBoneTransform(HumanBodyBones.RightToes);
                 if (lUp == null || rUp == null || lFoot == null || rFoot == null || lToes == null || rToes == null)
-                    return (0f, 0f);
+                    return (0f, 0f, 0f, 0f);
 
-                float sumL = 0f, sumR = 0f;
-                int count = 0;
+                float sumL = 0f, sumR = 0f, sumYawL = 0f, sumYawR = 0f;
+                int count = 0, cntL = 0, cntR = 0;
                 float len = Mathf.Max(0.05f, clip.length);
                 for (int i = 0; i < samples; i++)
                 {
@@ -287,13 +290,22 @@ namespace CarretaJoy.EditorTools
                     Vector3 rightAxis = rUp.position - lUp.position;
                     rightAxis.y = 0f;
                     if (rightAxis.sqrMagnitude < 1e-6f) continue;
-                    Vector3 bodyFwd = Vector3.Cross(rightAxis.normalized, Vector3.up).normalized;
+                    rightAxis.Normalize();
+                    Vector3 bodyFwd = Vector3.Cross(rightAxis, Vector3.up).normalized;
 
-                    sumL += FlatDot(lToes.position - lFoot.position, bodyFwd);
-                    sumR += FlatDot(rToes.position - rFoot.position, bodyFwd);
+                    Vector3 lf = lToes.position - lFoot.position;
+                    Vector3 rf = rToes.position - rFoot.position;
+                    float ld = FlatDot(lf, bodyFwd);
+                    float rd = FlatDot(rf, bodyFwd);
+                    sumL += ld;
+                    sumR += rd;
+                    if (ld > 0.3f) { sumYawL += SignedOutYaw(lf, bodyFwd, -rightAxis); cntL++; }
+                    if (rd > 0.3f) { sumYawR += SignedOutYaw(rf, bodyFwd, rightAxis); cntR++; }
                     count++;
                 }
-                return count > 0 ? (sumL / count, sumR / count) : (0f, 0f);
+                return count > 0
+                    ? (sumL / count, sumR / count, cntL > 0 ? sumYawL / cntL : 0f, cntR > 0 ? sumYawR / cntR : 0f)
+                    : (0f, 0f, 0f, 0f);
             }
             finally
             {
@@ -306,6 +318,14 @@ namespace CarretaJoy.EditorTools
             v.y = 0f;
             if (v.sqrMagnitude < 1e-6f) return 0f;
             return Vector3.Dot(v.normalized, fwd);
+        }
+
+        static float SignedOutYaw(Vector3 v, Vector3 fwd, Vector3 outDir)
+        {
+            v.y = 0f;
+            if (v.sqrMagnitude < 1e-6f) return 0f;
+            v.Normalize();
+            return Mathf.Atan2(Vector3.Dot(v, outDir), Vector3.Dot(v, fwd)) * Mathf.Rad2Deg;
         }
 
         static AnimationClip LoadFirstClip(string fbxPath)
