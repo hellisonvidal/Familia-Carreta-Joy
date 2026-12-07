@@ -184,7 +184,7 @@ namespace CarretaJoy
                 var normal = Resources.Load<Texture2D>("Characters/" + name + "/" + name + "_normal");
                 mat = new Material(Resources.Load<Material>("Materials/Lit"));
                 if (albedo) mat.SetTexture("_BaseMap", albedo);
-                if (normal) { mat.SetTexture("_BumpMap", normal); mat.EnableKeyword("_NORMALMAP"); }
+                if (normal) { mat.SetTexture("_BumpMap", normal); mat.SetFloat("_BumpScale", 0.55f); mat.EnableKeyword("_NORMALMAP"); }
             }
             foreach (var r in k.GetComponentsInChildren<SkinnedMeshRenderer>()) r.sharedMaterial = mat;
         }

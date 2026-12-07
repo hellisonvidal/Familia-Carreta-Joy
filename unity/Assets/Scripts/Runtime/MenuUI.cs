@@ -280,29 +280,30 @@ namespace CarretaJoy
         void CombosPage(float W, float H)
         {
             Title(W, 1 * u, "COMBOS", "Aperte os dois botões em seguida (menos de 1 segundo)");
-            float x = W / 2 - 62 * u, y = 21 * u, rowH = 6.4f * u, colW = 62 * u;
+            float colW = Mathf.Min(62 * u, (W - 6 * u) / 2f);
+            float x = (W - colW * 2f) / 2f, y = 21 * u, rowH = 6.4f * u;
             void Line(float cx, float cy, string a, string b)
             {
                 GUI.DrawTexture(new Rect(cx, cy, colW - 2 * u, rowH - 0.8f * u), rr, ScaleMode.StretchToFill, true, 0, new Color(0.25f, 0.12f, 0.4f, 0.85f), 0, 1.4f * u);
-                Lbl(new Rect(cx + 2 * u, cy, colW * 0.55f, rowH - 0.8f * u), a, lbl);
+                Lbl(new Rect(cx + 1.8f * u, cy, colW * 0.54f - 2 * u, rowH - 0.8f * u), a, lbl);
                 GUI.color = new Color(1f, 0.85f, 0.2f);
-                Lbl(new Rect(cx + colW * 0.55f, cy, colW * 0.45f - 3 * u, rowH - 0.8f * u), b, lbl);
+                Lbl(new Rect(cx + colW * 0.54f, cy, colW * 0.46f - 2.5f * u, rowH - 0.8f * u), b, lbl);
                 GUI.color = Color.white;
             }
             int fs = lbl.fontSize; lbl.fontSize = Mathf.RoundToInt(2.9f * u);
-            Lbl(new Rect(x, y - 5 * u, colW, 5 * u), "ACROBACIAS", lbl);
+            Lbl(new Rect(x, y - 5 * u, colW - 2 * u, 5 * u), "ACROBACIAS", lbl);
             float yy = y;
             foreach (var c in Game.Combos) { Line(x, yy, Game.BtnName(c.a) + " + " + Game.BtnName(c.b), Kid.TrickTitle(c.move)); yy += rowH; }
-            Lbl(new Rect(x + colW + 2 * u, y - 5 * u, colW, 5 * u), "DANÇANDO + BOTÃO", lbl);
+            Lbl(new Rect(x + colW, y - 5 * u, colW - 2 * u, 5 * u), "DANÇANDO + BOTÃO", lbl);
             yy = y;
             foreach (var d in Game.DanceCombos)
             {
-                Line(x + colW + 2 * u, yy, "DANÇAR + " + Game.BtnName(d.btn), d.move != null ? Kid.TrickTitle(d.move) : Kid.DanceNames[d.style]);
+                Line(x + colW, yy, "DANÇAR + " + Game.BtnName(d.btn), d.move != null ? Kid.TrickTitle(d.move) : Kid.DanceNames[d.style]);
                 yy += rowH;
             }
-            Line(x + colW + 2 * u, yy, "DANÇAR de novo", "troca a dança"); yy += rowH;
+            Line(x + colW, yy, "DANÇAR de novo", "troca a dança"); yy += rowH;
             lbl.fontSize = fs;
-            Lbl(new Rect(x, Mathf.Max(yy, y + rowH * Game.Combos.Length) + u, colW * 2, 6 * u), "Manobras emendadas (uma logo depois da outra) contam SEQUÊNCIA; 5 seguidas = SUPER COMBO!", small);
+            Lbl(new Rect(x, Mathf.Max(yy, y + rowH * Game.Combos.Length) + u, colW * 2f - 2 * u, 6 * u), "Manobras emendadas (uma logo depois da outra) contam SEQUÊNCIA; 5 seguidas = SUPER COMBO!", small);
             float bw = 40 * u, bh = 8 * u;
             if (B(new Rect((W - bw) / 2, H - bh - 3 * u, bw, bh), "Voltar")) page = back;
         }

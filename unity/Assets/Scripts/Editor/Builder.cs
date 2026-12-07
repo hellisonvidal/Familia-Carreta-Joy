@@ -18,8 +18,8 @@ namespace CarretaJoy.EditorTools
     /// </summary>
     public static class Builder
     {
-        public const string VERSION = "0.10.43";
-        public const int VERSION_CODE = 57;
+        public const string VERSION = "0.10.44";
+        public const int VERSION_CODE = 58;
         const string SCENE = "Assets/Scenes/Main.unity";
 
         [MenuItem("Carreta Joy/Preparar projeto")]
@@ -198,7 +198,7 @@ namespace CarretaJoy.EditorTools
                 var normal = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Resources/Characters/{kid}/{kid}_normal.png");
                 k.SetTexture("_BaseMap", albedo);
                 k.SetColor("_BaseColor", Color.white);
-                if (normal != null) { k.SetTexture("_BumpMap", normal); k.SetFloat("_BumpScale", 0.8f); k.EnableKeyword("_NORMALMAP"); }
+                if (normal != null) { k.SetTexture("_BumpMap", normal); k.SetFloat("_BumpScale", 0.55f); k.EnableKeyword("_NORMALMAP"); }
                 k.SetFloat("_Smoothness", 0.12f); k.SetFloat("_Metallic", 0f);
                 k.SetFloat("_EnvironmentReflections", 0f);
             }

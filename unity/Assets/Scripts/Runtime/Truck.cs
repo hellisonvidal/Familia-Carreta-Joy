@@ -11,6 +11,7 @@ namespace CarretaJoy
     public class Truck : MonoBehaviour
     {
         public const float LENGTH = 16f;
+        public const float LANE = 1.5f;   // deslocamento para a faixa da direita (os carros andam a 1,8 m do eixo)
         public float HalfWidth { get; private set; } = 1.6f;
         public float RoofY { get; private set; } = 3.6f;
         float roofZ0, roofZ1;
@@ -283,6 +284,13 @@ namespace CarretaJoy
             Vector3 front = At(dist + 5f, out dF), back = At(dist - 5f, out dB);
             Vector3 pos = (front + back) / 2f;
             Vector3 fwd = (front - back);
+            // mão brasileira: a carreta anda na faixa da direita, longe dos carros que vêm do sentido contrário
+            if (fwd.sqrMagnitude > 0.01f)
+            {
+                var fn = new Vector3(fwd.x, 0, fwd.z).normalized;
+                pos += new Vector3(fn.z, 0, -fn.x) * LANE;
+                if (GroundHeight != null) pos.y = Ground(pos);
+            }
             var old = transform.position;
             transform.position = pos;
             if (fwd.sqrMagnitude > 0.01f)
@@ -463,7 +471,7 @@ namespace CarretaJoy
             if (GroundHeight != null) next.y = Ground(next);
             // bate em prédios: confere o corpo da carreta na posição nova (acima do meio-fio)
             var half = new Vector3(HalfWidth * 0.94f, 1.1f, LENGTH / 2f * 0.96f);
-            bool carHit = dt > 0 && speed > 0 && CarInBox(next + Vector3.up * 1.0f, new Vector3(HalfWidth + 0.2f, 0.7f, LENGTH / 2f), rot);
+            bool carHit = dt > 0 && Mathf.Abs(speed) > 0.05f && CarInBox(next + Vector3.up * 1.0f, new Vector3(HalfWidth + 0.2f, 0.7f, LENGTH / 2f), rot);
             if (carHit || Physics.CheckBox(next + Vector3.up * 2.0f, half, rot, 1 << 0, QueryTriggerInteraction.Ignore))
             {
                 // tenta girar no lugar sem avançar antes de frear suave (evita tranco oscilando)
@@ -617,7 +625,9 @@ namespace CarretaJoy
             float d = 3.5f + Mathf.Max(0f, speed) * 1.2f;
             var rot = transform.rotation;
             var c = transform.position + transform.forward * (LENGTH / 2f + d / 2f - 0.5f) + Vector3.up * 1.0f;
-            return CarInBox(c, new Vector3(HalfWidth + 0.5f, 0.7f, d / 2f), rot);
+            if (CarInBox(c, new Vector3(HalfWidth + 0.5f, 0.7f, d / 2f), rot)) return true;
+            // lateral: carro encostando no corpo (ex.: contramão em curva)
+            return CarInBox(transform.position + Vector3.up * 1.0f, new Vector3(HalfWidth + 0.3f, 0.7f, LENGTH / 2f), rot);
         }
 
         /// <summary>Corpo da carreta dentro (ou muito perto) do corredor à frente de um carro?</summary>

@@ -2,7 +2,7 @@
 
 Jogo 3D para Android feito em **Unity 6** (URP), com gráficos melhores. Package name unificado: `com.familia.carretajoy` (permite atualização in-place do app antigo).
 
-## Versão atual: **v0.10.43**
+## Versão atual: **v0.10.44**
 
 ### Principais recursos
 
@@ -31,6 +31,7 @@ Jogo 3D para Android feito em **Unity 6** (URP), com gráficos melhores. Package
 
 | Versão | Mudanças principais |
 |--------|---------------------|
+| **0.10.44** | Corrigidas as **texturas e deformações dos ombros** nos 9 personagens (suavização espacial de pesos nas costuras UV sem perder as normais originais, centralização vertical do pivô do ombro na manga, relaxamento de UVs esticadas e filtragem de ruído nos normal maps); **carreta na mão direita da via** (`LANE = 1.5f`) com detecção lateral/ré para não colidir com carros que vêm no sentido contrário; responsividade aprimorada na tela de Combos do menu. |
 | **0.10.43** | Carreta não bate mais nos carros do trânsito (freio por varredura do corpo todo e carros também cedem); **controles refeitos**: poucos botões na tela (correr/andar num só, dança dentro de MANOBRAS, câmera e noite na pausa), botões somem com teclado/controle e aparece uma faixa de dicas contextual, LB+A/B/X/Y como combinação no controle; **menu refeito** com texto que sempre cabe, ajustes em duas colunas, nova tela Controles e pausa com dia/noite e câmera. |
 | **0.10.42** | Personagens não afundam mais no chão durante as **danças** (correção em tempo real da altura dos pés) e **controles de tela modernizados** (botões de vidro com anel colorido, joystick em anel translúcido). |
 | **0.10.41** | Corrigidos pés virando e corpo distorcendo durante a **corrida**: criados Avatares T-pose puros com `BindPose` real em `Assets/AnimAvatars/` (fora de `Resources/`, 0 bytes no APK) aplicados via `CopyFromOther` em `Run`/`Walk`/`Flip`/`RunToFlip`/`Gangnam`/`Livres` (impedindo o Unity de gerar o Avatar da corrida a partir do Frame 0 com joelho esquerdo a `-132,8°` e tronco torcido), suavizada a torção exagerada de tronco/cabeça em `Run.fbx`, zeradas curvas residuais `Twist In-Out` / `Foot In-Out` em `ImportRules.cs` e adicionada trava de CI para ângulo dos pés durante a corrida |
