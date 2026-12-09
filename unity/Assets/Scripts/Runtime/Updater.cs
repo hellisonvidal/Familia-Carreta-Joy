@@ -263,81 +263,73 @@ namespace CarretaJoy
             AndroidJavaClass up = null, player = null;
             AndroidJavaObject act = null;
 
-            // Helper: wait for permission, returns true if granted
-            System.Collections.IEnumerator WaitForPermission(AndroidJavaClass up, AndroidJavaObject act)
-            {
-                float t = 0;
-                while (t < 120f && !Failed)
-                {
-                    yield return new WaitForSecondsRealtime(0.5f);
-                    t += 0.5f;
-                    try { if (up.CallStatic<bool>("canInstall", act)) yield break; } catch { }
-                }
-                Failed = true; Status = "Sem permissão para instalar apps";
-            }
-
-            // Helper: monitor installation status
-            System.Collections.IEnumerator MonitorInstall(AndroidJavaClass up)
-            {
-                float w = 0;
-                while (w < 300f && !Failed)
-                {
-                    string st = "";
-                    try { st = up.CallStatic<string>("getStatus") ?? ""; } catch { }
-                    if (st == "preparando") Status = "Preparando pacote Android...";
-                    else if (st == "instalando") Status = "Instalando atualização...";
-                    else if (st == "confirmar") Status = "Toque em ATUALIZAR na janela do Android";
-                    else if (st.StartsWith("erro_assinatura:")) { Failed = true; Status = st.Substring("erro_assinatura:".Length).Trim(); yield break; }
-                    else if (st.StartsWith("erro_")) { Failed = true; int idx = st.IndexOf(':'); Status = idx > 0 ? st.Substring(idx + 1).Trim() : st; yield break; }
-                    else if (st.StartsWith("erro")) { Failed = true; Status = "Não instalou: " + st; yield break; }
-                    else if (st == "ok") { Status = "Atualizado! Abra o jogo de novo."; yield break; }
-                    w += 0.5f;
-                    yield return new WaitForSecondsRealtime(0.5f);
-                }
-                if (!Failed) { Failed = true; Status = "Instalação demorou demais. Tente novamente."; }
-            }
-
             try
             {
                 up = new AndroidJavaClass("com.familia.carretajoy.CarretaUpdater");
                 player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
                 act = player.GetStatic<AndroidJavaObject>("currentActivity");
-
-                bool okPerm = false;
-                try { okPerm = up.CallStatic<bool>("canInstall", act); }
-                catch (Exception e) { Failed = true; Status = "Erro permissão: " + e.Message; }
-
-                if (!Failed && !okPerm)
-                {
-                    Status = "Permita \"instalar apps\" para Carreta Joy 3D e volte ao jogo";
-                    try { up.CallStatic("openInstallPermission", act); } catch { }
-                    yield return WaitForPermission(up, act);
-                    if (Failed) { act?.Dispose(); player?.Dispose(); up?.Dispose(); yield break; }
-                }
-
-                if (!Failed)
-                {
-                    Status = "Preparando instalação...";
-                    try { up.CallStatic("install", act, file); }
-                    catch (Exception e) { Failed = true; Status = "Erro ao iniciar instalação: " + e.Message; }
-                }
-
-                if (!Failed)
-                {
-                    yield return MonitorInstall(up);
-                }
             }
             catch (Exception e)
             {
                 Failed = true; Status = "Erro no instalador Android: " + e.Message;
-            }
-            finally
-            {
                 act?.Dispose(); player?.Dispose(); up?.Dispose();
+                Busy = false; yield break;
             }
+
+            // Check initial permission
+            bool okPerm = false;
+            try { okPerm = up.CallStatic<bool>("canInstall", act); }
+            catch { okPerm = false; }
+
+            if (!okPerm)
+            {
+                Status = "Permita \"instalar apps\" para Carreta Joy 3D e volte ao jogo";
+                try { up.CallStatic("openInstallPermission", act); } catch { }
+
+                float t = 0;
+                while (t < 120f && !Failed)
+                {
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    t += 0.5f;
+                    bool canInstall = false;
+                    try { canInstall = up.CallStatic<bool>("canInstall", act); } catch { }
+                    if (canInstall) { okPerm = true; break; }
+                }
+                if (!okPerm) { Failed = true; Status = "Sem permissão para instalar apps"; }
+            }
+
+            if (Failed) { act?.Dispose(); player?.Dispose(); up?.Dispose(); Busy = false; yield break; }
+
+            // Start installation
+            Status = "Preparando instalação...";
+            try { up.CallStatic("install", act, file); }
+            catch (Exception e) { Failed = true; Status = "Erro ao iniciar instalação: " + e.Message; }
+
+            if (Failed) { act?.Dispose(); player?.Dispose(); up?.Dispose(); Busy = false; yield break; }
+
+            // Monitor installation
+            float w = 0;
+            while (w < 300f && !Failed)
+            {
+                string st = "";
+                try { st = up.CallStatic<string>("getStatus") ?? ""; } catch { }
+
+                if (st == "preparando") Status = "Preparando pacote Android...";
+                else if (st == "instalando") Status = "Instalando atualização...";
+                else if (st == "confirmar") Status = "Toque em ATUALIZAR na janela do Android";
+                else if (st.StartsWith("erro_assinatura:")) { Failed = true; Status = st.Substring("erro_assinatura:".Length).Trim(); break; }
+                else if (st.StartsWith("erro_")) { Failed = true; int idx = st.IndexOf(':'); Status = idx > 0 ? st.Substring(idx + 1).Trim() : st; break; }
+                else if (st.StartsWith("erro")) { Failed = true; Status = "Não instalou: " + st; break; }
+                else if (st == "ok") { Status = "Atualizado! Abra o jogo de novo."; break; }
+
+                w += 0.5f;
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
+            if (!Failed) { Failed = true; Status = "Instalação demorou demais. Tente novamente."; }
 #else
             Status = "Arquivo baixado em " + file;
 #endif
+            act?.Dispose(); player?.Dispose(); up?.Dispose();
             Busy = false;
         }
     }
