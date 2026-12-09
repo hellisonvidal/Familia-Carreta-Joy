@@ -309,6 +309,7 @@ namespace CarretaJoy
 
             // Monitor installation
             float w = 0;
+            bool instalou = false;
             while (w < 300f && !Failed)
             {
                 string st = "";
@@ -320,12 +321,12 @@ namespace CarretaJoy
                 else if (st.StartsWith("erro_assinatura:")) { Failed = true; Status = st.Substring("erro_assinatura:".Length).Trim(); break; }
                 else if (st.StartsWith("erro_")) { Failed = true; int idx = st.IndexOf(':'); Status = idx > 0 ? st.Substring(idx + 1).Trim() : st; break; }
                 else if (st.StartsWith("erro")) { Failed = true; Status = "Não instalou: " + st; break; }
-                else if (st == "ok") { Status = "Atualizado! Abra o jogo de novo."; break; }
+                else if (st == "ok") { Status = "Atualizado! Abra o jogo de novo."; instalou = true; break; }
 
                 w += 0.5f;
                 yield return new WaitForSecondsRealtime(0.5f);
             }
-            if (!Failed) { Failed = true; Status = "Instalação demorou demais. Tente novamente."; }
+            if (!Failed && !instalou) { Failed = true; Status = "Instalação demorou demais. Tente novamente."; }
 #else
             Status = "Arquivo baixado em " + file;
 #endif
