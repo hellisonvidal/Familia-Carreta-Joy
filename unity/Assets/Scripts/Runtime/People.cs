@@ -21,6 +21,7 @@ namespace CarretaJoy
             public Vector2[] path; public int seg; public float u, dir = 1, speed;
             public float yaw, think, shoutT; public int seat = -1;
             public int reaction = -1;   // 0 acena, 1 grita/chama, 2 dança, 3 ignora
+            public Transform model; public Transform[] soles; public float soleRel, baseY, lift;   // ajuste fino dos pés no chão
         }
 
         PgCity city; Truck truck;
@@ -137,12 +138,34 @@ namespace CarretaJoy
             float k = height / h;
             m.transform.localScale *= k;
             if (any) m.transform.localPosition += Vector3.up * (root.transform.position.y - bb.min.y) * k;   // pés no chão
+            // ossos dos pés/dedos: usados em LateUpdate para encostar a sola no chão durante a animação
+            var soleList = new List<Transform>(); bool hasToes = false;
+            if (an != null && an.isHuman)
+            {
+                foreach (var hb in new[] { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot, HumanBodyBones.LeftToes, HumanBodyBones.RightToes })
+                {
+                    var bt = an.GetBoneTransform(hb);
+                    if (bt == null) continue;
+                    soleList.Add(bt);
+                    if (hb == HumanBodyBones.LeftToes || hb == HumanBodyBones.RightToes) hasToes = true;
+                }
+            }
+            if (soleList.Count == 0)
+            {
+                foreach (var bt in m.GetComponentsInChildren<Transform>())
+                {
+                    string bn = bt.name.ToLowerInvariant();
+                    if (bn.Contains("toe")) { soleList.Add(bt); hasToes = true; }
+                    else if (bn.Contains("foot")) soleList.Add(bt);
+                }
+            }
             foreach (var t in root.GetComponentsInChildren<Transform>()) t.gameObject.layer = 2;
             if (an == null) an = m.AddComponent<Animator>();
             an.applyRootMotion = false;
             an.cullingMode = AnimatorCullingMode.CullCompletely;
             an.runtimeAnimatorController = null;
-            var p = new Person { go = root, an = an };
+            var p = new Person { go = root, an = an, model = m.transform, soles = soleList.ToArray(), baseY = m.transform.localPosition.y };
+            p.soleRel = (hasToes ? 0.02f : 0.08f) * k;   // altura da sola em relação ao osso mais baixo
             p.graph = PlayableGraph.Create("Pessoa");
             p.graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
             return p;
@@ -199,10 +222,10 @@ namespace CarretaJoy
                 Vector2 pos = Vector2.Lerp(a, b, u);
                 float d = Vector2.Distance(pos, new Vector2(focus.x, focus.z));
                 if (d < 25f || d > 140f) continue;
-                // calçada: ao lado da rua, mais afastada (2.5m da borda da pista)
+                // calçada: no meio da faixa de calçada desenhada (de width/2 até width/2 + 2.2 m)
                 var dir = (b - a).normalized; var nrm = new Vector2(-dir.y, dir.x);
                 float side = rnd.Next(2) == 0 ? 1 : -1;
-                float sidewalkOffset = r.width / 2f + 2.5f; // mais longe da pista
+                float sidewalkOffset = r.width / 2f + 1.2f;
                 var off = nrm * side * sidewalkOffset;
                 var p = Spawn(Random(1.55f, 1.85f));
                 if (p == null) return false;
@@ -227,7 +250,15 @@ namespace CarretaJoy
             return false;
         }
 
-        Vector3 Ground(Vector2 p) => new Vector3(p.x, city.Height(p.x, p.y) + 0.12f, p.y);
+        /// <summary>Altura da calçada no ponto: raio contra o chão real; se não achar, usa o relevo + espessura da calçada.</summary>
+        Vector3 Ground(Vector2 p)
+        {
+            float h = city.Height(p.x, p.y) + 0.07f;   // a calçada é desenhada 7 cm acima do relevo
+            if (Physics.Raycast(new Vector3(p.x, h + 2f, p.y), Vector3.down, out var hit, 4f, 1 << PgCity.GroundLayer, QueryTriggerInteraction.Ignore)
+                && Mathf.Abs(hit.point.y - h) < 0.5f)
+                h = hit.point.y;
+            return new Vector3(p.x, h, p.y);
+        }
 
         public void Tick(Vector3 focus, float dt, bool truckStopped)
         {
@@ -308,14 +339,6 @@ namespace CarretaJoy
                 else if (p.u < 0) { if (p.seg > 0) { p.seg--; p.u = 1; } else { p.u = 0; p.dir = 1; } }
                 a = p.path[p.seg]; b = p.path[p.seg + 1];
                 var pos = Vector2.Lerp(a, b, p.u);
-                // Verificação de segurança: se saiu da calçada (perto do centro da rua), puxa de volta
-                var roadCenter = (a + b) * 0.5f;
-                var toRoad = new Vector2(tr.position.x, tr.position.z) - roadCenter;
-                float roadHalfWidth = Vector2.Distance(a, b) > 0.1f ? Vector2.Distance(a, b) * 0.5f : 4f; // estimativa
-                if (toRoad.magnitude < roadHalfWidth + 1.5f) // muito perto do centro da rua
-                {
-                    pos = p.path[p.seg] + (pos - p.path[p.seg]).normalized * (roadHalfWidth + 2.5f); // empurra para calçada
-                }
                 tr.position = Ground(pos);
                 var d = (b - a) * p.dir;
                 if (d.sqrMagnitude > 0.0001f)
@@ -327,6 +350,23 @@ namespace CarretaJoy
             {
                 p.think -= dt;
                 if (p.think < 0) { p.think = Random(6, 16); p.mode = 0; Play(p, walk); }
+            }
+        }
+
+        /// <summary>Depois da animação: encosta a sola mais baixa na calçada (evita pedestres "flutuando").</summary>
+        void LateUpdate()
+        {
+            float rate = 1f - Mathf.Exp(-Time.deltaTime * 6f);
+            foreach (var p in street)
+            {
+                if (p.go == null || p.model == null || p.soles == null || p.soles.Length == 0) continue;
+                if (p.mode == 3 && p.reaction == 2) continue;   // dançando: pode pular
+                float low = float.MaxValue;
+                foreach (var t in p.soles) if (t != null) low = Mathf.Min(low, t.position.y);
+                if (low == float.MaxValue) continue;
+                float want = p.go.transform.position.y + p.soleRel;
+                p.lift = Mathf.Clamp(p.lift + Mathf.Clamp(want - low, -0.25f, 0.25f) * rate, -0.35f, 0.35f);
+                var lp = p.model.localPosition; lp.y = p.baseY + p.lift; p.model.localPosition = lp;
             }
         }
 

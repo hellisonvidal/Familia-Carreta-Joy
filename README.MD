@@ -2,7 +2,7 @@
 
 Jogo 3D para Android feito em **Unity 6** (URP), com gráficos melhores. Package name unificado: `com.familia.carretajoy` (permite atualização in-place do app antigo).
 
-## Versão atual: **v0.10.45**
+## Versão atual: **v0.10.46**
 
 ### Principais recursos
 

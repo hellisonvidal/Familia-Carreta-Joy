@@ -2,81 +2,45 @@ using UnityEngine;
 
 namespace CarretaJoy
 {
-    /// <summary>Menus: inicial, personagem, ponto de partida, ajustes, pausa e troca de personagem.</summary>
+    /// <summary>Menus: inicial, personagem, ponto de partida, ajustes, pausa e troca de personagem.
+    /// Visual moderno: fundo em degradê suave, painéis de vidro, botões em pílula e cartões arredondados.</summary>
     public class MenuUI : MonoBehaviour
     {
         public enum Page { None, Main, Chars, Start, Settings, Pause, Picker, Trucks, Combos, Controls }
         public Page page = Page.Main;
         Page back = Page.Main;
         public Game game;
-        Texture2D rr, white, grad, glow, confettiTex;
-        GUIStyle title, sub, btn, btnSel, lbl, small;
+        Texture2D white, grad, glow;
+        GUIStyle lbl, small;
         float u;
-        Vector2 scroll;
-        Confetti[] confetti;
-        float lastConfettiTime;
+        int cursor;   // seleção pelo controle de videogame
 
-        /// <summary>Partícula de confete animada para o fundo do menu.</summary>
-        class Confetti
-        {
-            public float x, y, speed, rot, rotSpeed, size;
-            public Color color;
-            public float waveOffset;
+        // ---- paleta ----
+        static readonly Color Accent = new Color(1f, 0.72f, 0.16f);
+        static readonly Color AccentDark = new Color(0.20f, 0.11f, 0.02f);
+        static readonly Color Pink = new Color(1f, 0.42f, 0.62f);
+        static readonly Color Cyan = new Color(0.30f, 0.78f, 0.96f);
+        static readonly Color Surface = new Color(0.15f, 0.16f, 0.38f, 1f);
+        static readonly Color Soft = new Color(1f, 1f, 1f, 0.72f);
+        static readonly Color Glass = new Color(1f, 1f, 1f, 0.09f);
 
-            public Confetti(float W, float H) { Reset(W, H); }
-
-            public void Reset(float W, float H)
-            {
-                x = UnityEngine.Random.Range(0f, W);
-                y = UnityEngine.Random.Range(-H * 0.2f, 0f);
-                speed = UnityEngine.Random.Range(30f, 80f);
-                rot = UnityEngine.Random.Range(0f, 360f);
-                rotSpeed = UnityEngine.Random.Range(-180f, 180f);
-                size = UnityEngine.Random.Range(6f, 14f);
-                color = Color.HSVToRGB(UnityEngine.Random.Range(0f, 1f), 0.7f, 1f);
-                waveOffset = UnityEngine.Random.Range(0f, 6.28f);
-            }
-
-            public void Tick(float dt, float W, float H)
-            {
-                y += speed * dt;
-                x += Mathf.Sin((Time.time * 2f) + waveOffset) * 15f * dt;
-                rot += rotSpeed * dt;
-                if (y > H + size * 2f) Reset(W, H);
-            }
-
-            public void Draw(float u)
-            {
-                var s = size * u;
-                var r = new Rect(x - s * 0.5f, y - s * 0.5f, s, s);
-                GUI.color = color;
-                GUIUtility.RotateAroundPivot(rot, new Vector2(x, y));
-                GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, color, 0, s * 0.3f);
-                GUI.matrix = Matrix4x4.identity;
-            }
-        }
+        enum Kind { Primary, Secondary, Ghost }
 
         void Awake()
         {
-            rr = TouchUI.MakeRoundRect(64, 18);
             white = Texture2D.whiteTexture;
-            // fundo em degradê ALEGRE: tons quentes e vibrantes (amarelo → laranja → rosa → roxo claro)
+            glow = TouchUI.MakeCircle(64);
+            // fundo: azul-noite no pé, violeta no meio, índigo no topo
             grad = new Texture2D(1, 128, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            Color bot = new Color(0.05f, 0.06f, 0.19f), mid = new Color(0.20f, 0.12f, 0.38f), top = new Color(0.12f, 0.17f, 0.42f);
             for (int i = 0; i < 128; i++)
             {
                 float t = i / 127f;
-                Color c;
-                if (t < 0.25f) c = Color.Lerp(new Color(1f, 0.9f, 0.3f, 0.95f), new Color(1f, 0.65f, 0.15f, 0.95f), t * 4f);           // amarelo → laranja
-                else if (t < 0.5f) c = Color.Lerp(new Color(1f, 0.65f, 0.15f, 0.95f), new Color(1f, 0.35f, 0.55f, 0.95f), (t - 0.25f) * 4f);  // laranja → rosa
-                else if (t < 0.75f) c = Color.Lerp(new Color(1f, 0.35f, 0.55f, 0.95f), new Color(0.6f, 0.35f, 0.85f, 0.95f), (t - 0.5f) * 4f);  // rosa → roxo
-                else c = Color.Lerp(new Color(0.6f, 0.35f, 0.85f, 0.95f), new Color(0.35f, 0.55f, 0.95f, 0.95f), (t - 0.75f) * 4f);           // roxo → azul claro
+                Color c = t < 0.5f ? Color.Lerp(bot, mid, t * 2f) : Color.Lerp(mid, top, (t - 0.5f) * 2f);
+                c.a = 1f;
                 grad.SetPixel(0, i, c);
             }
             grad.Apply();
-            glow = TouchUI.MakeCircle(64);
-            // partículas de confete para o fundo
-            confetti = new Confetti[30];
-            for (int i = 0; i < confetti.Length; i++) confetti[i] = new Confetti(W: 1f, H: 1f); // será redimensionado no OnGUI
             unlockTime = Time.unscaledTime + 0.8f;
         }
 
@@ -89,41 +53,16 @@ namespace CarretaJoy
             unlockTime = Time.unscaledTime + 0.35f;
             if (p == Page.Settings || p == Page.Chars || p == Page.Start || p == Page.Trucks || p == Page.Combos || p == Page.Controls) back = page;
             page = p;
-            scroll = Vector2.zero;
         }
 
         void Styles()
         {
             var sa = SafeRect(); u = Mathf.Min(sa.width, sa.height) / 100f;
-            if (btn == null)
+            if (lbl == null)
             {
-                title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-                sub = new GUIStyle(title) { fontStyle = FontStyle.Normal };
-                lbl = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
+                lbl = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, wordWrap = false, normal = { textColor = Color.white } };
                 small = new GUIStyle(lbl) { fontStyle = FontStyle.Normal, wordWrap = true };
-                btn = new GUIStyle(GUI.skin.button) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, border = new RectOffset(18, 18, 18, 18) };
-                // botão base: laranja alegre
-                btn.normal.background = btn.hover.background = Tex(new Color(1f, 0.55f, 0.1f, 0.95f));
-                btn.active.background = Tex(new Color(1f, 0.35f, 0.5f, 1f));
-                btn.normal.textColor = btn.hover.textColor = btn.active.textColor = Color.white;
-                btnSel = new GUIStyle(btn);
-                // botão selecionado: amarelo vibrante
-                btnSel.normal.background = btnSel.hover.background = Tex(new Color(1f, 0.85f, 0.15f, 0.98f));
-                btnSel.normal.textColor = btnSel.hover.textColor = btnSel.active.textColor = new Color(0.2f, 0.1f, 0.05f);
             }
-            title.fontSize = Mathf.RoundToInt(12 * u); sub.fontSize = Mathf.RoundToInt(3.6f * u);
-            btn.fontSize = btnSel.fontSize = Mathf.RoundToInt(4 * u);
-            lbl.fontSize = Mathf.RoundToInt(3.6f * u); small.fontSize = Mathf.RoundToInt(2.8f * u);
-        }
-
-        Texture2D Tex(Color c)
-        {
-            // botão arredondado colorido
-            var t = new Texture2D(64, 64, TextureFormat.RGBA32, false);
-            var px = rr.GetPixels();
-            for (int i = 0; i < px.Length; i++) px[i] = new Color(c.r, c.g, c.b, c.a * px[i].a);
-            t.SetPixels(px); t.Apply();
-            return t;
         }
 
         /// <summary>Área segura da tela (sem entalhe/câmera/cantos arredondados), em coordenadas da GUI.</summary>
@@ -134,42 +73,34 @@ namespace CarretaJoy
             return new Rect(sa.x, Screen.height - sa.yMax, sa.width, sa.height);
         }
 
+        // ---------------- fundo ----------------
+        void Background(float W, float H)
+        {
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(0, 0, W, H), grad);
+            float t = Time.unscaledTime;
+            Color[] cols = { Pink, Cyan, Accent, new Color(0.55f, 0.35f, 0.95f) };
+            for (int i = 0; i < cols.Length; i++)
+            {
+                float s = (62f + 10f * Mathf.Sin(t * 0.5f + i)) * u;
+                float cx = W * (0.12f + 0.26f * i) + Mathf.Sin(t * 0.25f + i * 1.7f) * 12f * u;
+                float cy = H * (i % 2 == 0 ? 0.18f : 0.86f) + Mathf.Cos(t * 0.21f + i) * 8f * u;
+                var c = cols[i]; c.a = 0.10f;
+                GUI.color = c;
+                GUI.DrawTexture(new Rect(cx - s / 2, cy - s / 2, s, s), glow);
+            }
+            GUI.color = Color.white;
+        }
+
         void OnGUI()
         {
             if (page == Page.None || game == null) return;
             Styles();
             GUI.depth = 0;
-            float W = Screen.width, H = Screen.height;
-            // Fundo alegre: gradiente vibrante em toda a tela
-            GUI.color = Color.white;
-            GUI.DrawTexture(new Rect(0, 0, W, H), grad);
-
-            // Atualiza e desenha confete animado
-            float dt = Time.unscaledDeltaTime;
-            foreach (var c in confetti)
-            {
-                c.Tick(dt, W, H);
-                c.Draw(u);
-            }
-            GUI.color = Color.white;
-
-            // Brilhos pulsantes no topo
-            float tt = Time.unscaledTime;
-            for (int i = 0; i < 6; i++)
-            {
-                float hue = Mathf.Repeat(tt * 0.08f + i * 0.16f, 1f);
-                GUI.color = Color.HSVToRGB(hue, 0.6f, 1f) * new Color(1, 1, 1, 0.18f + Mathf.Sin(tt * 2f + i) * 0.05f);
-                float gx = W * (0.08f + 0.16f * i) + Mathf.Sin(tt * 0.8f + i) * 30f * u;
-                float gy = H * 0.06f + Mathf.Cos(tt * 0.6f + i) * 20f * u;
-                float gs = 60f * u + Mathf.Sin(tt * 1.5f + i) * 15f * u;
-                GUI.DrawTexture(new Rect(gx - gs * 0.5f, gy - gs * 0.5f, gs, gs), glow);
-            }
-            GUI.color = Color.white;
-
-            // o conteúdo fica todo dentro da área segura
+            Background(Screen.width, Screen.height);
             var g = SafeRect();
             GUI.BeginGroup(g);
-            W = g.width; H = g.height;
+            float W = g.width, H = g.height;
             switch (page)
             {
                 case Page.Main: Main(W, H); break;
@@ -184,14 +115,28 @@ namespace CarretaJoy
             GUI.EndGroup();
         }
 
-        bool B(Rect r, string s, bool sel = false)
+        // ---------------- peças de desenho ----------------
+        void Round(Rect r, Color c, float radius)
         {
-            var st = sel ? btnSel : btn;
-            int fs = st.fontSize;
-            st.fontSize = FitSize(s, r.width - 2.5f * u, r.height - 1f * u, fs, st, false);
-            bool hit = GUI.Button(r, s, st);
-            st.fontSize = fs;
-            return hit && CanClick;
+            GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0f, c, 0f, Mathf.Min(radius, Mathf.Min(r.width, r.height) / 2f));
+        }
+
+        void Outline(Rect r, Color c, float bw, float radius)
+        {
+            GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0f, c, bw, Mathf.Min(radius, Mathf.Min(r.width, r.height) / 2f));
+        }
+
+        void Shadow(Rect r, float radius)
+        {
+            Round(new Rect(r.x - 0.2f * u, r.y + 0.7f * u, r.width + 0.4f * u, r.height + 0.4f * u), new Color(0, 0, 0, 0.28f), radius);
+        }
+
+        void Panel(Rect r, float radius = -1f)
+        {
+            if (radius < 0) radius = 2.4f * u;
+            Shadow(r, radius);
+            Round(r, Glass, radius);
+            Outline(r, new Color(1, 1, 1, 0.12f), 0.18f * u, radius);
         }
 
         /// <summary>Maior fonte (até max) em que o texto cabe no retângulo — nada fica cortado.</summary>
@@ -210,56 +155,58 @@ namespace CarretaJoy
             return fs;
         }
 
-        /// <summary>Rótulo que encolhe a fonte até caber no retângulo (sem cortar).</summary>
-        void Lbl(Rect r, string s, GUIStyle st)
+        /// <summary>Texto que encolhe até caber no retângulo.</summary>
+        void Txt(Rect r, string s, float sizeU, TextAnchor a, Color col, bool bold = true, bool wrap = false)
         {
-            int old = st.fontSize;
-            st.fontSize = FitSize(s, r.width, r.height, old, st, st.wordWrap);
+            var st = bold ? lbl : small;
+            var oa = st.alignment; var oc = st.normal.textColor; int of = st.fontSize; bool ow = st.wordWrap;
+            st.alignment = a; st.normal.textColor = col; st.wordWrap = wrap;
+            st.fontSize = FitSize(s, r.width, r.height, Mathf.RoundToInt(sizeU * u), st, wrap);
             GUI.Label(r, s, st);
-            st.fontSize = old;
+            st.alignment = oa; st.normal.textColor = oc; st.fontSize = of; st.wordWrap = ow;
         }
 
-        /// <summary>Aviso de versão nova no menu inicial: baixa e instala sem sair do jogo.</summary>
-        void UpdateBox(float W, float x, float y, float w)
+        bool Pressed(Rect r) => Event.current.type == EventType.Repaint && Input.GetMouseButton(0) && r.Contains(Event.current.mousePosition);
+
+        /// <summary>Botão em pílula. Retorna true quando clicado.</summary>
+        bool Btn(Rect r, string s, Kind kind = Kind.Secondary, float sizeU = 3.8f)
         {
-            var up = game.updater;
-            if (up == null || w < 20 * u || !(up.Available || up.Busy || up.Failed)) return;
-            var r = new Rect(x, y, w, 7.6f * u);
-            if (up.Busy)
+            bool press = Pressed(r);
+            var d = press ? new Rect(r.x + 0.25f * u, r.y + 0.25f * u, r.width - 0.5f * u, r.height - 0.5f * u) : r;
+            float rad = d.height / 2f;
+            Color tc;
+            if (kind == Kind.Primary)
             {
-                GUI.color = new Color(0, 0, 0, 0.55f); GUI.DrawTexture(r, rr);
-                GUI.color = new Color(0.3f, 0.85f, 0.4f);
-                GUI.DrawTexture(new Rect(r.x, r.y, r.width * Mathf.Clamp01(up.Progress), r.height), rr);
-                GUI.color = Color.white;
-                var oldA = small.alignment; small.alignment = TextAnchor.MiddleCenter;
-                Lbl(r, up.Status, small);
-                small.alignment = oldA;
+                Shadow(d, rad);
+                Round(d, press ? new Color(0.92f, 0.60f, 0.08f) : Accent, rad);
+                Round(new Rect(d.x + 0.6f * u, d.y + 0.35f * u, d.width - 1.2f * u, d.height * 0.42f), new Color(1, 1, 1, 0.16f), rad);   // brilho
+                tc = AccentDark;
             }
-            else if (up.Available)
+            else if (kind == Kind.Secondary)
             {
-                if (B(r, "ATUALIZAR PARA " + up.Latest, true)) up.DownloadAndInstall();
+                Shadow(d, rad);
+                Round(d, new Color(1, 1, 1, press ? 0.26f : 0.14f), rad);
+                Outline(d, new Color(1, 1, 1, 0.22f), 0.2f * u, rad);
+                tc = Color.white;
             }
-            else if (up.Failed)
+            else
             {
-                if (B(r, "Tentar procurar versão", false)) up.Check();
+                Round(d, new Color(1, 1, 1, press ? 0.18f : 0.07f), rad);
+                tc = Soft;
             }
-            if (!up.Busy && !string.IsNullOrEmpty(up.Status))
-                Lbl(new Rect(x, r.yMax + 0.5f * u, w, 7.5f * u), up.Status, small);
+            Txt(new Rect(d.x + 1.5f * u, d.y, d.width - 3f * u, d.height), s, sizeU, TextAnchor.MiddleCenter, tc);
+            return GUI.Button(r, GUIContent.none, GUIStyle.none) && CanClick;
         }
 
-        void Title(float W, float y, string t, string s)
+        /// <summary>Cabeçalho das telas: botão Voltar à esquerda, título e subtítulo no centro. Retorna true se tocou em Voltar.</summary>
+        bool Header(float W, string t, string s, bool showBack = true)
         {
-            var c = title.normal.textColor;
-            // Sombra
-            title.normal.textColor = new Color(0, 0, 0, 0.4f);
-            Lbl(new Rect(3, y + 3, W, 16 * u), t, title);
-            // Título colorido pulsante
-            float hue = Mathf.Repeat(Time.unscaledTime * 0.1f, 1f);
-            title.normal.textColor = Color.HSVToRGB(hue, 0.45f, 1f);
-            Lbl(new Rect(0, y, W, 16 * u), t, title);
-            title.normal.textColor = c;
-            sub.normal.textColor = new Color(1f, 0.95f, 0.7f);
-            if (s != null) Lbl(new Rect(0, y + 15 * u, W, 7 * u), s, sub);
+            bool b = showBack && Btn(new Rect(0, 1.5f * u, 22 * u, 8 * u), "Voltar", Kind.Secondary, 3.4f);
+            float tw = W - 48 * u;
+            Txt(new Rect(24 * u, 0.8f * u, tw, 8.6f * u), t, 6.4f, TextAnchor.MiddleCenter, Color.white);
+            if (s != null) Txt(new Rect(24 * u, 9f * u, tw, 4.6f * u), s, 3f, TextAnchor.MiddleCenter, Soft, false);
+            Round(new Rect(W / 2 - 5 * u, 14.2f * u, 10 * u, 0.7f * u), Accent, 0.35f * u);
+            return b;
         }
 
         readonly System.Collections.Generic.Dictionary<string, Texture2D> previews = new System.Collections.Generic.Dictionary<string, Texture2D>();
@@ -269,215 +216,265 @@ namespace CarretaJoy
             return t;
         }
 
-        /// <summary>Cartão com foto, moldura alegre e legenda.</summary>
-        bool Card(Rect r, Texture img, string caption, bool sel, bool hover = false, string note = null, bool clickable = true)
-        {
-            // sombra suave
-            GUI.color = new Color(0, 0, 0, 0.3f);
-            GUI.DrawTexture(new Rect(r.x + u * 1f, r.y + u * 1.2f, r.width, r.height), rr, ScaleMode.StretchToFill, true, 0, GUI.color, 0, 3f * u);
-            // moldura colorida e alegre
-            Color frame;
-            if (sel)
-            {
-                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f);
-                frame = Color.Lerp(new Color(1f, 0.65f, 0.1f), new Color(1f, 0.9f, 0.2f), pulse);
-            }
-            else if (hover)
-                frame = new Color(1f, 0.45f, 0.6f);
-            else
-                frame = new Color(1f, 0.55f, 0.1f, 0.95f);
-            GUI.DrawTexture(r, rr, ScaleMode.StretchToFill, true, 0, frame, 0, 3f * u);
-            var inner = new Rect(r.x + 1f * u, r.y + 1f * u, r.width - 2f * u, r.height - 2f * u);
-            GUI.DrawTexture(inner, rr, ScaleMode.StretchToFill, true, 0, new Color(0.15f, 0.08f, 0.02f, 0.98f), 0, 2.5f * u);
-            float capH = Mathf.Max(6f * u, r.height * 0.22f);
-            var imgR = new Rect(inner.x, inner.y, inner.width, inner.height - capH);
-            GUI.color = Color.white;
-            if (img != null) GUI.DrawTexture(imgR, img, ScaleMode.ScaleAndCrop, true, 0, Color.white, 0, 2.5f * u);
-            lbl.alignment = TextAnchor.MiddleCenter;
-            int fs = lbl.fontSize;
-            lbl.fontSize = Mathf.RoundToInt(Mathf.Min(3.6f * u, r.width / Mathf.Max(8, caption.Length) * 1.8f));
-            Lbl(new Rect(inner.x, imgR.yMax, inner.width, capH), caption, lbl);
-            lbl.fontSize = fs; lbl.alignment = TextAnchor.MiddleLeft;
-            if (note != null) { GUI.color = new Color(1f, 0.9f, 0.2f); Lbl(new Rect(imgR.x + u, imgR.y + u, imgR.width, 4 * u), note, small); GUI.color = Color.white; }
-            return clickable && GUI.Button(r, GUIContent.none, GUIStyle.none) && CanClick;
-        }
-
-        void Main(float W, float H)
-        {
-            // Layout em duas colunas: esquerda = menu, direita = showcase
-            float leftW = Mathf.Min(68 * u, W * 0.42f);
-            float x = 4 * u, bw = leftW - 8 * u, bh = 8f * u, gap = 9f * u, y = 30 * u;
-
-            // Título animado e alegre
-            var c = title.alignment; title.alignment = TextAnchor.MiddleLeft; sub.alignment = TextAnchor.MiddleLeft;
-            // Sombra do título
-            title.normal.textColor = new Color(0, 0, 0, 0.4f);
-            Lbl(new Rect(x + 3, 3 * u + 3, leftW, 16 * u), "CARRETA JOY", title);
-            // Título com cor pulsante arco-íris
-            float hue = Mathf.Repeat(Time.unscaledTime * 0.12f, 1f);
-            title.normal.textColor = Color.HSVToRGB(hue, 0.4f, 1f);
-            Lbl(new Rect(x, 3 * u, leftW, 16 * u), "CARRETA JOY", title);
-            // Subtítulo
-            sub.normal.textColor = new Color(1f, 0.95f, 0.7f);
-            Lbl(new Rect(x + u, 18 * u, leftW, 7 * u), "Ponta Grossa - PR 🎉", sub);
-            title.alignment = c; sub.alignment = TextAnchor.MiddleCenter;
-
-            // Botão JOGAR grande e destacado
-            if (B(new Rect(x, y, bw, bh * 1.4f), "🎮  JOGAR", true)) game.StartGame();
-            y += bh * 1.4f + 2f * u;
-
-            // Botões de configuração com ícones
-            if (B(new Rect(x, y, bw, bh), "👤  Personagem: " + game.CharName(Settings.StartChar))) Open(Page.Chars); y += gap;
-            if (B(new Rect(x, y, bw, bh), "🚛  Carreta: " + game.TruckName(Settings.Truck))) Open(Page.Trucks); y += gap;
-            if (B(new Rect(x, y, bw, bh), "📍  Partida: " + game.StopName(Settings.StartStop))) Open(Page.Start); y += gap;
-            if (B(new Rect(x, y, bw / 2 - u * 0.5f, bh), "⚡  Combos")) Open(Page.Combos);
-            if (B(new Rect(x + bw / 2 + u * 0.5f, y, bw / 2 - u * 0.5f, bh), "🎮  Controles")) Open(Page.Controls); y += gap;
-            if (B(new Rect(x, y, bw / 2 - u * 0.5f, bh), "⚙️  Ajustes")) Open(Page.Settings);
-            if (B(new Rect(x + bw / 2 + u * 0.5f, y, bw / 2 - u * 0.5f, bh), "🚪  Sair")) Application.Quit();
-
-            // Showcase à direita: carreta, partida, personagem
-            float sx = x + leftW + 4 * u, sw = W - sx - 4 * u;
-            if (sw > 45 * u)
-            {
-                float cw = Mathf.Min(sw, (H - 35 * u) * 1.6f), chh = cw / 1.6f;
-                var big = new Rect(sx + (sw - cw) / 2, 8 * u, cw, chh);
-                Card(big, Preview(game.TruckFile(Settings.Truck)), game.TruckName(Settings.Truck), false, false, "🎪 Escolha sua carreta!", false);
-                float sw2 = (cw - 3 * u) / 2, sh2 = Mathf.Min(H - big.yMax - 16 * u, sw2 / 1.5f);
-                if (sh2 > 14 * u)
-                {
-                    sw2 = Mathf.Min(sw2, sh2 * 1.5f);
-                    int st = Mathf.Clamp(Settings.StartStop, 0, Mathf.Max(0, game.StopCount - 1));
-                    Card(new Rect(big.x, big.yMax + 3 * u, sw2, sh2), Preview("Partida_" + st), game.StopName(st), false, false, "🎯 Ponto de partida", false);
-                    Card(new Rect(big.x + sw2 + 3 * u, big.yMax + 3 * u, sw2, sh2), Portrait(Settings.StartChar), game.CharName(Settings.StartChar), false, false, "🌟 Seu personagem", false);
-                }
-            }
-
-            // Caixa de atualização
-            UpdateBox(W, x, H - 24f * u, bw);
-            small.alignment = TextAnchor.LowerRight;
-            Lbl(new Rect(W * 0.35f, H - 11 * u, W * 0.65f - 3 * u, 5 * u), "versão " + Application.version, small);
-            Lbl(new Rect(W * 0.25f, H - 6 * u, W * 0.75f - 3 * u, 5 * u), (Pad.Connected ? "🎮 Controle: A jogar · Y personagem · X partida · LB carreta   |   " : "") + "🗺️ Mapa: © OpenStreetMap", small);
-            small.alignment = TextAnchor.MiddleLeft;
-        }
-
-        void Trucks(float W, float H)
-        {
-            Title(W, 1 * u, "🚛  ESCOLHA A CARRETA", "Toque na sua favorita!");
-            int n = game.TruckCount;
-            float gx = 4 * u, cw = Mathf.Min((W - 14 * u - gx) / 2, (H - 40 * u) / 2 * 1.5f), ch = cw / 1.5f;
-            float x0 = (W - (cw * 2 + gx)) / 2, y0 = 20 * u;
-            for (int i = 0; i < n; i++)
-            {
-                var r = new Rect(x0 + (i % 2) * (cw + gx), y0 + (i / 2) * (ch + gx), cw, ch);
-                string note = i == 0 ? "✨ Original" : i == 1 ? "💜 Neon" : i == 2 ? "🌴 Tropical" : "🪩 Disco";
-                if (Card(r, Preview(game.TruckFile(i)), game.TruckName(i), Settings.Truck == i, Pad.Connected && cursor == i, note)) { PickTruck(i); }
-            }
-            float bw = 50 * u, bh = 9 * u;
-            if (B(new Rect((W - bw) / 2, y0 + 2 * (ch + gx) + 2 * u, bw, bh), "⬅  Voltar")) page = back;
-        }
-
-        void PickTruck(int i) { Settings.Truck = i; Settings.Save(); game.PreviewStart(); page = back; }
-
-        void CombosPage(float W, float H)
-        {
-            Title(W, 1 * u, "⚡  COMBOS SECRETOS", "Dois botões rápidos = mágica!");
-            float colW = Mathf.Min(70 * u, (W - 8 * u) / 2f);
-            float x = (W - colW * 2f) / 2f, y = 22 * u, rowH = 7 * u;
-            void Line(float cx, float cy, string a, string b)
-            {
-                Color bg = new Color(0.2f, 0.1f, 0.35f, 0.9f);
-                GUI.color = bg; GUI.DrawTexture(new Rect(cx, cy, colW - 2 * u, rowH - 1f * u), rr, ScaleMode.StretchToFill, true, 0, bg, 0, 1.5f * u);
-                lbl.normal.textColor = new Color(1f, 0.9f, 0.5f);
-                Lbl(new Rect(cx + 2 * u, cy, colW * 0.55f - 2 * u, rowH - 1f * u), a, lbl);
-                lbl.normal.textColor = new Color(1f, 0.85f, 0.2f);
-                Lbl(new Rect(cx + colW * 0.55f, cy, colW * 0.45f - 3 * u, rowH - 1f * u), b, lbl);
-                lbl.normal.textColor = Color.white;
-                GUI.color = Color.white;
-            }
-            lbl.fontSize = Mathf.RoundToInt(3.2f * u);
-            Lbl(new Rect(x, y - 6 * u, colW - 2 * u, 6 * u), "🤸 ACROBACIAS", lbl);
-            float yy = y;
-            foreach (var c in Game.Combos) { Line(x, yy, Game.BtnName(c.a) + " + " + Game.BtnName(c.b), "✨ " + Kid.TrickTitle(c.move)); yy += rowH; }
-            Lbl(new Rect(x + colW, y - 6 * u, colW - 2 * u, 6 * u), "💃 DANÇANDO + BOTÃO", lbl);
-            yy = y;
-            foreach (var d in Game.DanceCombos)
-            {
-                Line(x + colW, yy, "💃 DANÇAR + " + Game.BtnName(d.btn), d.move != null ? "✨ " + Kid.TrickTitle(d.move) : "🎭 " + Kid.DanceNames[d.style]);
-                yy += rowH;
-            }
-            Line(x + colW, yy, "💃 DANÇAR de novo", "🔄 troca a dança"); yy += rowH;
-            lbl.fontSize = Mathf.RoundToInt(2.8f * u);
-            small.normal.textColor = new Color(1f, 0.95f, 0.7f);
-            Lbl(new Rect(x, Mathf.Max(yy, y + rowH * Game.Combos.Length) + 2 * u, colW * 2f - 2 * u, 7 * u), "💡 Dica: emende manobras (uma logo após a outra) → SEQUÊNCIA x5 = SUPER COMBO!", small);
-            small.normal.textColor = Color.white;
-            float bw = 50 * u, bh = 9 * u;
-            if (B(new Rect((W - bw) / 2, H - bh - 4 * u, bw, bh), "⬅  Voltar")) page = back;
-        }
-
         readonly System.Collections.Generic.Dictionary<int, Texture2D> portraits = new System.Collections.Generic.Dictionary<int, Texture2D>();
         Texture2D Portrait(int i)
         {
             if (!portraits.TryGetValue(i, out var t)) portraits[i] = t = Resources.Load<Texture2D>("Portraits/" + game.CharId(i));
             return t;
         }
-        int cursor;   // seleção pelo controle de videogame
 
+        /// <summary>Cartão com foto arredondada e legenda. portrait=true: foto quadrada em cima e nome embaixo.</summary>
+        bool Card(Rect r, Texture img, string caption, bool sel, bool hover = false, string tag = null, bool clickable = true, bool portrait = false)
+        {
+            float rad = 2.6f * u;
+            Shadow(r, rad);
+            Round(r, Surface, rad);
+            if (portrait)
+            {
+                var ir = new Rect(r.x + 0.9f * u, r.y + 0.9f * u, r.width - 1.8f * u, r.width - 1.8f * u);
+                Round(ir, new Color(1, 1, 1, 0.07f), 2f * u);
+                if (img != null) GUI.DrawTexture(ir, img, ScaleMode.ScaleToFit, true);
+                Txt(new Rect(r.x + 0.8f * u, ir.yMax, r.width - 1.6f * u, r.yMax - ir.yMax - 0.4f * u), caption, 3.3f, TextAnchor.MiddleCenter, Color.white);
+            }
+            else
+            {
+                if (img != null) GUI.DrawTexture(r, img, ScaleMode.ScaleAndCrop, true, 0f, Color.white, 0f, rad);
+                float capH = Mathf.Max(5.6f * u, r.height * 0.17f);
+                var bar = new Rect(r.x + 1f * u, r.yMax - capH - 1f * u, r.width - 2f * u, capH);
+                Round(bar, new Color(0.04f, 0.05f, 0.16f, 0.74f), capH / 2f);
+                Txt(new Rect(bar.x + 1.2f * u, bar.y, bar.width - 2.4f * u, bar.height), caption, 3.4f, TextAnchor.MiddleCenter, Color.white);
+            }
+            if (tag != null)
+            {
+                float tw = Mathf.Min(r.width * 0.7f, (tag.Length * 1.7f + 4f) * u);
+                var tr = new Rect(r.x + 1.2f * u, r.y + 1.2f * u, tw, 4.4f * u);
+                Round(tr, Accent, tr.height / 2f);
+                Txt(tr, tag, 2.5f, TextAnchor.MiddleCenter, AccentDark);
+            }
+            if (sel)
+            {
+                Outline(r, Accent, 0.7f * u, rad);
+                var br = new Rect(r.xMax - 13f * u, r.y + 1.2f * u, 11.8f * u, 4.4f * u);
+                Round(br, Accent, br.height / 2f);
+                Txt(br, "ATUAL", 2.4f, TextAnchor.MiddleCenter, AccentDark);
+            }
+            else if (hover)
+            {
+                float pulse = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 7f);
+                Outline(r, new Color(1f, 1f, 1f, pulse), 0.6f * u, rad);
+            }
+            return clickable && GUI.Button(r, GUIContent.none, GUIStyle.none) && CanClick;
+        }
+
+        /// <summary>Calcula uma grade de cartões que sempre cabe na tela.</summary>
+        void GridLayout(float W, float H, int n, int cols, float aspect, float gap, float top, float bottomPad, out float cw, out float ch, out float x0)
+        {
+            int rows = Mathf.Max(1, (n + cols - 1) / cols);
+            float byW = (W - 6 * u - gap * (cols - 1)) / cols;
+            float byH = ((H - top - bottomPad - gap * (rows - 1)) / rows) * aspect;
+            cw = Mathf.Max(8 * u, Mathf.Min(byW, byH)); ch = cw / aspect;
+            int used = Mathf.Max(1, Mathf.Min(cols, n));
+            x0 = (W - (cw * used + gap * (used - 1))) / 2f;
+        }
+
+        /// <summary>Aviso de versão nova: baixa e instala sem sair do jogo. Retorna a altura usada.</summary>
+        float UpdateBox(float x, float y, float w)
+        {
+            var up = game.updater;
+            if (up == null || w < 20 * u || !(up.Available || up.Busy || up.Failed)) return 0f;
+            var r = new Rect(x, y, w, 8f * u);
+            if (up.Busy)
+            {
+                Round(r, new Color(0, 0, 0, 0.45f), r.height / 2f);
+                float pw = Mathf.Max(r.height, r.width * Mathf.Clamp01(up.Progress));
+                Round(new Rect(r.x, r.y, pw, r.height), new Color(0.25f, 0.85f, 0.5f), r.height / 2f);
+                Txt(r, up.Status, 3f, TextAnchor.MiddleCenter, Color.white);
+            }
+            else if (up.Available)
+            {
+                if (Btn(r, "Atualizar para " + up.Latest, Kind.Primary, 3.6f)) up.DownloadAndInstall();
+            }
+            else if (up.Failed)
+            {
+                if (Btn(r, "Procurar versão de novo", Kind.Secondary, 3.4f)) up.Check();
+            }
+            float used = r.height;
+            if (!up.Busy && !string.IsNullOrEmpty(up.Status))
+            {
+                Txt(new Rect(x, r.yMax + 0.6f * u, w, 5f * u), up.Status, 2.6f, TextAnchor.MiddleCenter, Soft, false, true);
+                used += 5.6f * u;
+            }
+            return used;
+        }
+
+        // ---------------- menu inicial ----------------
+        void Logo(float x, float y, float maxW, float sizeU)
+        {
+            int fs = Mathf.RoundToInt(sizeU * u);
+            var oa = lbl.alignment; int of = lbl.fontSize;
+            lbl.alignment = TextAnchor.MiddleLeft; lbl.fontSize = fs;
+            float total = lbl.CalcSize(new GUIContent("Carreta Joy")).x;
+            if (total > maxW) { fs = Mathf.RoundToInt(fs * maxW / total); lbl.fontSize = fs; }
+            float w1 = lbl.CalcSize(new GUIContent("Carreta")).x + fs * 0.32f;
+            float hh = fs * 1.35f;
+            var oc = lbl.normal.textColor;
+            lbl.normal.textColor = new Color(0, 0, 0, 0.35f);
+            GUI.Label(new Rect(x + 0.3f * u, y + 0.5f * u, maxW + 4 * u, hh), "Carreta", lbl);
+            lbl.normal.textColor = Color.white;
+            GUI.Label(new Rect(x, y, maxW + 4 * u, hh), "Carreta", lbl);
+            lbl.normal.textColor = new Color(0, 0, 0, 0.35f);
+            GUI.Label(new Rect(x + w1 + 0.3f * u, y + 0.5f * u, maxW, hh), "Joy", lbl);
+            lbl.normal.textColor = Accent;
+            GUI.Label(new Rect(x + w1, y, maxW, hh), "Joy", lbl);
+            lbl.normal.textColor = oc; lbl.alignment = oa; lbl.fontSize = of;
+        }
+
+        /// <summary>Linha de escolha do menu inicial: legenda pequena, valor em destaque e um botão "Trocar".</summary>
+        bool Selector(Rect r, string cap, string val)
+        {
+            bool press = Pressed(r);
+            float rad = 2.4f * u;
+            Shadow(r, rad);
+            Round(r, new Color(1, 1, 1, press ? 0.20f : 0.11f), rad);
+            Outline(r, new Color(1, 1, 1, 0.16f), 0.18f * u, rad);
+            Round(new Rect(r.x + 1.1f * u, r.y + r.height * 0.22f, 0.8f * u, r.height * 0.56f), Accent, 0.4f * u);
+            Txt(new Rect(r.x + 3f * u, r.y + 0.9f * u, r.width - 22f * u, 3.2f * u), cap.ToUpper(), 2.2f, TextAnchor.MiddleLeft, Accent);
+            Txt(new Rect(r.x + 3f * u, r.y + 3.8f * u, r.width - 22f * u, r.height - 4.6f * u), val, 3.9f, TextAnchor.MiddleLeft, Color.white);
+            var chip = new Rect(r.xMax - 16f * u, r.center.y - 2.6f * u, 14f * u, 5.2f * u);
+            Round(chip, new Color(1, 1, 1, 0.16f), chip.height / 2f);
+            Txt(chip, "Trocar", 2.6f, TextAnchor.MiddleCenter, Color.white);
+            return GUI.Button(r, GUIContent.none, GUIStyle.none) && CanClick;
+        }
+
+        void Main(float W, float H)
+        {
+            float leftW = Mathf.Min(70 * u, W * 0.44f);
+            float x = 3 * u, bw = leftW - 3 * u;
+
+            // etiqueta + logo
+            var tagR = new Rect(x, 3f * u, 31 * u, 4.6f * u);
+            Round(tagR, new Color(1, 1, 1, 0.10f), tagR.height / 2f);
+            Txt(tagR, "PONTA GROSSA · PR", 2.5f, TextAnchor.MiddleCenter, Accent);
+            Logo(x, 8f * u, bw, 11.5f);
+            Round(new Rect(x + 0.3f * u, 23.5f * u, 12 * u, 0.9f * u), Accent, 0.45f * u);
+
+            // JOGAR
+            float y = 27f * u;
+            if (Btn(new Rect(x, y, bw, 12.5f * u), "JOGAR", Kind.Primary, 6f)) game.StartGame();
+            y += 12.5f * u + 3f * u;
+
+            // escolhas
+            float rh = 9.8f * u, rg = 1.8f * u;
+            if (Selector(new Rect(x, y, bw, rh), "Personagem", game.CharName(Settings.StartChar))) Open(Page.Chars); y += rh + rg;
+            if (Selector(new Rect(x, y, bw, rh), "Carreta", game.TruckName(Settings.Truck))) Open(Page.Trucks); y += rh + rg;
+            if (Selector(new Rect(x, y, bw, rh), "Partida", game.StopName(Settings.StartStop))) Open(Page.Start); y += rh + 2.6f * u;
+
+            // atalhos
+            string[] names = { "Combos", "Controles", "Ajustes", "Sair" };
+            float sw4 = (bw - 3 * 1.2f * u) / 4f;
+            for (int i = 0; i < 4; i++)
+            {
+                if (Btn(new Rect(x + i * (sw4 + 1.2f * u), y, sw4, 7.4f * u), names[i], Kind.Ghost, 2.8f))
+                {
+                    if (i == 0) Open(Page.Combos); else if (i == 1) Open(Page.Controls); else if (i == 2) Open(Page.Settings); else Application.Quit();
+                }
+            }
+
+            // vitrine à direita: carreta, partida e personagem
+            float sx = x + leftW + 3 * u, sw = W - sx - 3 * u;
+            float top = 4 * u;
+            if (sw > 45 * u)
+            {
+                top += UpdateBox(sx, top, Mathf.Min(sw, 90 * u)) * 1f;
+                if (top > 4 * u) top += 2.5f * u;
+                float availH = H - top - 8 * u;
+                float bigH = availH * 0.64f, cw = Mathf.Min(sw, bigH * 1.6f), chh = cw / 1.6f;
+                var big = new Rect(sx + (sw - cw) / 2, top, cw, chh);
+                Card(big, Preview(game.TruckFile(Settings.Truck)), game.TruckName(Settings.Truck), false, false, "Sua carreta", false);
+                float gap = 2.5f * u, sw2 = (cw - gap) / 2, sh2 = Mathf.Min(availH - chh - gap, sw2 / 1.5f);
+                if (sh2 > 14 * u)
+                {
+                    sw2 = Mathf.Min(sw2, sh2 * 1.5f);
+                    int st = Mathf.Clamp(Settings.StartStop, 0, Mathf.Max(0, game.StopCount - 1));
+                    Card(new Rect(big.x, big.yMax + gap, sw2, sh2), Preview("Partida_" + st), game.StopName(st), false, false, "Partida", false);
+                    Card(new Rect(big.x + sw2 + gap, big.yMax + gap, sw2, sh2), Portrait(Settings.StartChar), game.CharName(Settings.StartChar), false, false, "Personagem", false);
+                }
+            }
+            else UpdateBox(x, H - 16 * u, bw);
+
+            // rodapé
+            Txt(new Rect(W * 0.35f, H - 10.5f * u, W * 0.65f - 3 * u, 4.5f * u), "versão " + Application.version, 2.6f, TextAnchor.MiddleRight, Soft, false);
+            Txt(new Rect(W * 0.25f, H - 6f * u, W * 0.75f - 3 * u, 4.5f * u),
+                (Pad.Connected ? "Controle: A jogar · Y personagem · X partida · LB carreta   |   " : "") + "Mapa: © OpenStreetMap", 2.6f, TextAnchor.MiddleRight, Soft, false);
+        }
+
+        // ---------------- carretas ----------------
+        void Trucks(float W, float H)
+        {
+            if (Header(W, "Escolha a carreta", "Toque na sua favorita")) page = back;
+            int n = game.TruckCount, cols = 2;
+            float gap = 3.5f * u; GridLayout(W, H, n, cols, 1.6f, gap, 18 * u, 4 * u, out float cw, out float ch, out float x0);
+            for (int i = 0; i < n; i++)
+            {
+                var r = new Rect(x0 + (i % cols) * (cw + gap), 18 * u + (i / cols) * (ch + gap), cw, ch);
+                if (Card(r, Preview(game.TruckFile(i)), game.TruckName(i), Settings.Truck == i, Pad.Connected && cursor == i)) PickTruck(i);
+            }
+        }
+
+        void PickTruck(int i) { Settings.Truck = i; Settings.Save(); game.PreviewStart(); page = back; }
+
+        // ---------------- combos ----------------
+        void CombosPage(float W, float H)
+        {
+            if (Header(W, "Combos secretos", "Dois botões rápidos = mágica!")) page = back;
+            float colW = Mathf.Min(74 * u, (W - 8 * u) / 2f);
+            float x = (W - colW * 2f) / 2f, y = 24f * u;
+            int rowsL = Game.Combos.Length, rowsR = Game.DanceCombos.Length + 1;
+            float rowH = Mathf.Min(7.4f * u, (H - y - 14 * u) / Mathf.Max(rowsL, rowsR));
+            void Line(float cx, float cy, string a, string b)
+            {
+                var rr2 = new Rect(cx, cy, colW - 2 * u, rowH - 1f * u);
+                Round(rr2, Glass, rr2.height / 2f);
+                Outline(rr2, new Color(1, 1, 1, 0.10f), 0.16f * u, rr2.height / 2f);
+                Txt(new Rect(cx + 2.4f * u, cy, colW * 0.52f - 2 * u, rowH - 1f * u), a, 3.1f, TextAnchor.MiddleLeft, Color.white);
+                Txt(new Rect(cx + colW * 0.54f, cy, colW * 0.46f - 4.5f * u, rowH - 1f * u), b, 3.1f, TextAnchor.MiddleLeft, Accent);
+            }
+            Txt(new Rect(x + 1 * u, y - 5.6f * u, colW - 2 * u, 5 * u), "ACROBACIAS", 3f, TextAnchor.MiddleLeft, Cyan);
+            float yy = y;
+            foreach (var c in Game.Combos) { Line(x, yy, Game.BtnName(c.a) + " + " + Game.BtnName(c.b), Kid.TrickTitle(c.move)); yy += rowH; }
+            float yl = yy;
+            Txt(new Rect(x + colW + 1 * u, y - 5.6f * u, colW - 2 * u, 5 * u), "DANÇANDO + BOTÃO", 3f, TextAnchor.MiddleLeft, Pink);
+            yy = y;
+            foreach (var d in Game.DanceCombos)
+            {
+                Line(x + colW, yy, "Dançar + " + Game.BtnName(d.btn), d.move != null ? Kid.TrickTitle(d.move) : Kid.DanceNames[d.style]);
+                yy += rowH;
+            }
+            Line(x + colW, yy, "Dançar de novo", "troca a dança"); yy += rowH;
+            var tip = new Rect(x, Mathf.Max(yy, yl) + 2 * u, colW * 2f - 2 * u, 7.5f * u);
+            Round(tip, new Color(Accent.r, Accent.g, Accent.b, 0.16f), tip.height / 2f);
+            Txt(new Rect(tip.x + 3 * u, tip.y, tip.width - 6 * u, tip.height), "Dica: emende manobras (uma logo após a outra) e some SEQUÊNCIA x5 = SUPER COMBO!", 3f, TextAnchor.MiddleCenter, Accent);
+        }
+
+        // ---------------- personagens ----------------
         void Chars(float W, float H)
         {
             bool inGame = page == Page.Picker;
-            Title(W, 1 * u, inGame ? "👥  QUEM VAI JOGAR?" : "🌟  ESCOLHA SEU PERSONAGEM", inGame ? "Toque para trocar" : "Escolha quem vai pilotar!");
+            if (Header(W, inGame ? "Quem vai jogar?" : "Escolha seu personagem", inGame ? "Toque para trocar" : "Escolha quem vai pilotar!")) page = inGame ? Page.None : back;
             int n = game.CharCount, cols = 5;
-            float gx = 3 * u, cw = Mathf.Min(32 * u, (W - 10 * u - gx * (cols - 1)) / cols, (H - 35 * u - gx * 2) / (2 * 1.25f)), ch = cw * 1.25f;
-            float x0 = (W - (cw * cols + gx * (cols - 1))) / 2, y0 = 20 * u;
-
-            string[] charEmojis = { "👦", "👶", "🎩", "🤡", "🦸", "🎭", "🕷️", "🛡️", "💪" };
-
+            float gap = 3f * u; GridLayout(W, H, n, cols, 0.8f, gap, 18 * u, inGame ? 13 * u : 4 * u, out float cw, out float ch, out float x0);
+            float y0 = 18 * u;
             for (int i = 0; i < n; i++)
             {
-                int c = i % cols, r = i / cols;
-                var rect = new Rect(x0 + c * (cw + gx), y0 + r * (ch + gx), cw, ch);
+                var rect = new Rect(x0 + (i % cols) * (cw + gap), y0 + (i / cols) * (ch + gap), cw, ch);
                 bool sel = inGame ? game.PlayerIndex == i && !game.Driving : Settings.StartChar == i;
-                bool hover = Pad.Connected && cursor == i;
-
-                // Cartão alegre
-                Color frame;
-                if (sel) frame = Color.Lerp(new Color(1f, 0.65f, 0.1f), new Color(1f, 0.9f, 0.2f), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f));
-                else if (hover) frame = new Color(1f, 0.45f, 0.6f);
-                else frame = new Color(1f, 0.55f, 0.1f, 0.95f);
-
-                GUI.color = new Color(0, 0, 0, 0.3f);
-                GUI.DrawTexture(new Rect(rect.x + u, rect.y + u * 1.2f, rect.width, rect.height), rr, ScaleMode.StretchToFill, true, 0, GUI.color, 0, 3f * u);
-                GUI.color = frame;
-                GUI.DrawTexture(rect, rr, ScaleMode.StretchToFill, true, 0, frame, 0, 3f * u);
-                var inner = new Rect(rect.x + 1.2f * u, rect.y + 1.2f * u, rect.width - 2.4f * u, rect.height - 2.4f * u);
-                GUI.color = new Color(0.15f, 0.08f, 0.02f, 0.98f);
-                GUI.DrawTexture(inner, rr, ScaleMode.StretchToFill, true, 0, GUI.color, 0, 2.5f * u);
-
-                var pr = Portrait(i);
-                var img = new Rect(inner.x, inner.y, inner.width, inner.width);
-                if (pr != null) GUI.DrawTexture(img, pr, ScaleMode.ScaleToFit, true);
-
-                // Emoji do personagem
-                GUI.color = Color.white;
-                lbl.alignment = TextAnchor.MiddleCenter;
-                lbl.fontSize = Mathf.RoundToInt(6 * u);
-                Lbl(new Rect(inner.x, inner.y + inner.width * 0.1f, inner.width, inner.width * 0.3f), charEmojis[i], lbl);
-
-                lbl.fontSize = Mathf.RoundToInt(Mathf.Min(3.4f * u, cw / Mathf.Max(6, game.CharName(i).Length) * 1.7f));
-                Lbl(new Rect(rect.x, img.yMax + 2 * u, rect.width, rect.yMax - img.yMax), game.CharName(i), lbl);
-                lbl.alignment = TextAnchor.MiddleLeft;
-
-                if (GUI.Button(rect, GUIContent.none, GUIStyle.none) && CanClick) PickChar(i);
+                if (Card(rect, Portrait(i), game.CharName(i), sel, Pad.Connected && cursor == i, null, true, true)) PickChar(i);
             }
-            GUI.color = Color.white;
-
-            float bw = 50 * u, bh = 10 * u, y = y0 + 2 * (ch + gx) + 2 * u;
             if (inGame)
             {
-                if (B(new Rect(W / 2 - bw - u, y, bw, bh), game.Driving ? "🚛  SAIR DA CARRETA" : "🚛  DIRIGIR A CARRETA", true)) { game.ToggleDrive(true); page = Page.None; }
-                if (B(new Rect(W / 2 + u, y, bw, bh), "⬅  Voltar")) page = Page.None;
+                float bw = 62 * u, bh = 9.5f * u;
+                if (Btn(new Rect((W - bw) / 2, H - bh - 1.5f * u, bw, bh), game.Driving ? "Sair da carreta" : "Dirigir a carreta", Kind.Primary, 4f)) { game.ToggleDrive(true); page = Page.None; }
             }
-            else if (B(new Rect((W - bw) / 2, y, bw, bh), "⬅  Voltar")) page = back;
         }
 
         void PickChar(int i)
@@ -540,168 +537,161 @@ namespace CarretaJoy
             stickT = Time.unscaledTime + 0.25f; return true;
         }
 
+        // ---------------- ponto de partida ----------------
         void StartPage(float W, float H)
         {
-            Title(W, 1 * u, "📍  PONTO DE PARTIDA", "Onde a festa começa!");
+            if (Header(W, "Ponto de partida", "Onde a festa começa!")) page = back;
             int n = game.StopCount, cols = 5;
-            float gx = 3 * u, cw = Mathf.Min((W - 10 * u - gx * (cols - 1)) / cols, ((H - 38 * u) / 2) * 1.5f), ch = cw / 1.5f;
-            float x0 = (W - (cw * cols + gx * (cols - 1))) / 2, y0 = 20 * u;
+            float gap = 3f * u; GridLayout(W, H, n, cols, 1.5f, gap, 18 * u, 4 * u, out float cw, out float ch, out float x0);
             for (int i = 0; i < n; i++)
             {
-                var r = new Rect(x0 + (i % cols) * (cw + gx), y0 + (i / cols) * (ch + gx), cw, ch);
-                string note = i == 0 ? "⛪ Catedral" : i == 1 ? "🚂 Estação" : i == 2 ? "🏘️ Vila Hilda" : "🏟️ Estádio";
-                if (Card(r, Preview("Partida_" + i), game.StopName(i), Settings.StartStop == i, Pad.Connected && cursor == i, note))
+                var r = new Rect(x0 + (i % cols) * (cw + gap), 18 * u + (i / cols) * (ch + gap), cw, ch);
+                if (Card(r, Preview("Partida_" + i), game.StopName(i), Settings.StartStop == i, Pad.Connected && cursor == i))
                 { Settings.StartStop = i; Settings.Save(); game.PreviewStart(); page = back; }
             }
-            float bw = 50 * u, bh = 9 * u;
-            if (B(new Rect((W - bw) / 2, y0 + ((n + cols - 1) / cols) * (ch + gx) + 2 * u, bw, bh), "⬅  Voltar")) page = back;
         }
 
+        // ---------------- ajustes ----------------
         void SettingsPage(float W, float H)
         {
-            Title(W, 1.5f * u, "⚙️  AJUSTES", "Personalize sua diversão!");
-            float gap = 5 * u, colW = Mathf.Min((W - 10 * u - gap) / 2, 68 * u);
-            float x0 = (W - (colW * 2 + gap)) / 2, y0 = 22 * u, cellH = 13 * u, ctrlH = 7 * u;
+            if (Header(W, "Ajustes", "Personalize sua diversão!")) { Settings.Save(); game.ApplySettings(); page = back; }
+            float gap = 3f * u, colW = Mathf.Min((W - 8 * u - gap) / 2, 80 * u);
+            float x0 = (W - (colW * 2 + gap)) / 2, y0 = 17.5f * u, cellH = 14f * u, cellGap = 2f * u;
             int cell = 0;
             Rect Cell(string name)
             {
                 int col = cell / 4, row = cell % 4; cell++;
-                float cx = x0 + col * (colW + gap), cy = y0 + row * cellH;
-                lbl.normal.textColor = new Color(1f, 0.95f, 0.7f);
-                Lbl(new Rect(cx, cy, colW, 5 * u), name, lbl);
-                lbl.normal.textColor = Color.white;
-                return new Rect(cx, cy + 5.5f * u, colW, ctrlH);
+                var cr = new Rect(x0 + col * (colW + gap), y0 + row * (cellH + cellGap), colW, cellH);
+                Panel(cr);
+                Txt(new Rect(cr.x + 2.4f * u, cr.y + 0.8f * u, cr.width - 4 * u, 4f * u), name, 2.9f, TextAnchor.MiddleLeft, Soft);
+                return new Rect(cr.x + 2f * u, cr.y + 5.4f * u, cr.width - 4f * u, 7.2f * u);
             }
             int Choice(string name, int cur, string[] opts)
             {
                 var r = Cell(name);
+                Round(r, new Color(0, 0, 0, 0.25f), r.height / 2f);
                 float w = r.width / opts.Length;
                 for (int i = 0; i < opts.Length; i++)
-                    if (B(new Rect(r.x + i * w, r.y, w - 1f * u, r.height), opts[i], cur == i)) cur = i;
+                {
+                    var seg = new Rect(r.x + i * w + 0.3f * u, r.y + 0.3f * u, w - 0.6f * u, r.height - 0.6f * u);
+                    bool on = cur == i;
+                    if (on) Round(seg, Accent, seg.height / 2f);
+                    Txt(new Rect(seg.x + 0.8f * u, seg.y, seg.width - 1.6f * u, seg.height), opts[i], 3.2f, TextAnchor.MiddleCenter, on ? AccentDark : Color.white);
+                    if (GUI.Button(seg, GUIContent.none, GUIStyle.none) && CanClick) cur = i;
+                }
                 return cur;
             }
-            Settings.Music = Slider(Cell("🎵  Música"), Settings.Music);
-            Settings.Quality = Choice("🎨  Gráficos", Settings.Quality, Settings.QualityNames);
-            Settings.Fps = Choice("⚡  FPS", Settings.Fps == 30 ? 0 : 1, new[] { "30 (economia)", "60 (suave)" }) == 0 ? 30 : 60;
-            Settings.CamMode = Choice("📷  Câmera", Settings.CamMode, Settings.CamNames);
-            Settings.CrewMode = Choice("👥  Turma", Settings.CrewMode, Settings.CrewNames);
-            Settings.TruckSpeed = Choice("🚛  Vel. Carreta", Settings.TruckSpeed, Settings.TruckSpeedNames);
-            Settings.SafeDrive = Choice("🛡️  Dirigir", Settings.SafeDrive ? 0 : 1, new[] { "Modo seguro", "Livre" }) == 0;
-            var sr = Cell("🎯  Sensibilidade");
+            Settings.Music = Slider(Cell("Música"), Settings.Music);
+            Settings.Quality = Choice("Gráficos", Settings.Quality, Settings.QualityNames);
+            Settings.Fps = Choice("FPS", Settings.Fps == 30 ? 0 : 1, new[] { "30 (economia)", "60 (suave)" }) == 0 ? 30 : 60;
+            Settings.CamMode = Choice("Câmera", Settings.CamMode, Settings.CamNames);
+            Settings.CrewMode = Choice("Turma", Settings.CrewMode, Settings.CrewNames);
+            Settings.TruckSpeed = Choice("Velocidade da carreta", Settings.TruckSpeed, Settings.TruckSpeedNames);
+            Settings.SafeDrive = Choice("Dirigir", Settings.SafeDrive ? 0 : 1, new[] { "Modo seguro", "Livre" }) == 0;
+            var sr = Cell("Sensibilidade");
             Settings.Sensitivity = Mathf.Lerp(0.4f, 2f, Slider(sr, Mathf.InverseLerp(0.4f, 2f, Settings.Sensitivity)));
 
-            float by = y0 + 4 * cellH + 2 * u, bh = 9 * u;
+            float by = y0 + 4 * (cellH + cellGap) + 1.5f * u, bh = 9f * u;
             var up = game.updater;
-            float okW = 40 * u, upW = 52 * u, tot = okW + (up != null ? upW + 4 * u : 0), bx = (W - tot) / 2;
-            if (B(new Rect(bx, by, okW, bh), "✅  OK", true)) { Settings.Save(); game.ApplySettings(); page = back; }
+            float okW = 42 * u, upW = 56 * u, tot = okW + (up != null ? upW + 3 * u : 0), bx = (W - tot) / 2;
+            if (Btn(new Rect(bx, by, okW, bh), "Salvar e voltar", Kind.Primary, 3.8f)) { Settings.Save(); game.ApplySettings(); page = back; }
             if (up != null)
             {
-                var ur = new Rect(bx + okW + 4 * u, by, upW, bh);
+                var ur = new Rect(bx + okW + 3 * u, by, upW, bh);
                 if (up.Busy)
                 {
-                    GUI.color = new Color(0, 0, 0, 0.55f); GUI.DrawTexture(ur, rr);
-                    GUI.color = new Color(0.2f, 0.9f, 0.3f);
-                    GUI.DrawTexture(new Rect(ur.x, ur.y, ur.width * Mathf.Clamp01(up.Progress), ur.height), rr);
-                    GUI.color = Color.white;
-                    var oldA = small.alignment; small.alignment = TextAnchor.MiddleCenter;
-                    Lbl(ur, up.Progress > 0 ? Mathf.RoundToInt(up.Progress * 100) + "%" : "...", small);
-                    small.alignment = oldA;
+                    Round(ur, new Color(0, 0, 0, 0.45f), ur.height / 2f);
+                    Round(new Rect(ur.x, ur.y, Mathf.Max(ur.height, ur.width * Mathf.Clamp01(up.Progress)), ur.height), new Color(0.25f, 0.85f, 0.5f), ur.height / 2f);
+                    Txt(ur, up.Progress > 0 ? Mathf.RoundToInt(up.Progress * 100) + "%" : "...", 3.4f, TextAnchor.MiddleCenter, Color.white);
                 }
-                else if (B(ur, up.Available ? "🔄  ATUALIZAR " + up.Latest : "🔍  Procurar versão", up.Available))
+                else if (Btn(ur, up.Available ? "Atualizar para " + up.Latest : "Procurar versão", up.Available ? Kind.Primary : Kind.Secondary, 3.6f))
                 {
                     if (up.Available) up.DownloadAndInstall(); else up.Check();
                 }
-                var oa = small.alignment; small.alignment = TextAnchor.UpperCenter;
-                small.normal.textColor = new Color(1f, 0.95f, 0.7f);
-                Lbl(new Rect(W * 0.1f, by + bh + 1.5f * u, W * 0.8f, 8 * u), "versão " + Application.version + (string.IsNullOrEmpty(up.Status) ? "" : "  ·  " + up.Status), small);
-                small.normal.textColor = Color.white;
-                small.alignment = oa;
+                Txt(new Rect(W * 0.1f, by + bh + 1f * u, W * 0.8f, 4.6f * u), "versão " + Application.version + (string.IsNullOrEmpty(up.Status) ? "" : "  ·  " + up.Status), 2.6f, TextAnchor.MiddleCenter, Soft, false);
             }
         }
 
         float Slider(Rect r, float v)
         {
-            // barra grande, fácil de usar com o dedo
-            GUI.color = new Color(1, 1, 1, 0.25f); GUI.DrawTexture(new Rect(r.x, r.center.y - u, r.width, 2 * u), white);
-            GUI.color = new Color(0.95f, 0.45f, 0.1f); GUI.DrawTexture(new Rect(r.x, r.center.y - u, r.width * v, 2 * u), white);
-            GUI.color = Color.white;
-            float kx = r.x + r.width * v; GUI.DrawTexture(new Rect(kx - 3 * u, r.center.y - 3 * u, 6 * u, 6 * u), rr);
+            // trilho fino com bolinha grande (fácil de usar com o dedo)
+            float th = 1.5f * u, knob = 5f * u;
+            var track = new Rect(r.x + knob / 2, r.center.y - th / 2, r.width - knob, th);
+            Round(track, new Color(1, 1, 1, 0.22f), th / 2f);
+            Round(new Rect(track.x, track.y, track.width * v, th), Accent, th / 2f);
+            float kx = track.x + track.width * v;
+            var kr = new Rect(kx - knob / 2, r.center.y - knob / 2, knob, knob);
+            Round(new Rect(kr.x, kr.y + 0.4f * u, kr.width, kr.height), new Color(0, 0, 0, 0.3f), knob / 2f);
+            Round(kr, Color.white, knob / 2f);
+            Round(new Rect(kr.x + knob * 0.3f, kr.y + knob * 0.3f, knob * 0.4f, knob * 0.4f), Accent, knob);
+            Txt(new Rect(r.xMax - 12 * u, r.y - 5f * u, 12 * u, 4f * u), Mathf.RoundToInt(v * 100) + "%", 2.8f, TextAnchor.MiddleRight, Accent);
             var e = Event.current;
-            if ((e.type == EventType.MouseDown || e.type == EventType.MouseDrag) && new Rect(r.x - 3 * u, r.y, r.width + 6 * u, r.height).Contains(e.mousePosition))
-            { v = Mathf.Clamp01((e.mousePosition.x - r.x) / r.width); e.Use(); }
+            if ((e.type == EventType.MouseDown || e.type == EventType.MouseDrag) && new Rect(r.x - 3 * u, r.y - 1f * u, r.width + 6 * u, r.height + 2f * u).Contains(e.mousePosition))
+            { v = Mathf.Clamp01((e.mousePosition.x - track.x) / track.width); e.Use(); }
             return v;
         }
 
+        // ---------------- pausa ----------------
         void Pause(float W, float H)
         {
-            Title(W, 2 * u, "⏸️  PAUSA", "O jogo está esperando você!");
-            float bw = Mathf.Min(72 * u, W * 0.85f), bh = 8.5f * u, x = (W - bw) / 2, y = 18 * u, gap = 10 * u, half = bw / 2 - 1 * u;
-            if (B(new Rect(x, y, bw, bh * 1.2f), "▶️  CONTINUAR", true)) { page = Page.None; game.Resume(); }
-            y += gap + u;
-            if (B(new Rect(x, y, bw, bh), "👤  Trocar de personagem")) { cursor = game.PlayerIndex; Open(Page.Picker); }
-            y += gap;
-            if (B(new Rect(x, y, half, bh), "⚙️  Ajustes")) Open(Page.Settings);
-            if (B(new Rect(x + half + 1.5f * u, y, half, bh), game.TruckManual ? "🤖  Carreta: piloto auto" : "🔄  Recomeçar"))
+            Txt(new Rect(0, 1.5f * u, W, 10 * u), "Pausa", 8f, TextAnchor.MiddleCenter, Color.white);
+            Txt(new Rect(0, 11.5f * u, W, 5 * u), "O jogo está esperando você", 3.2f, TextAnchor.MiddleCenter, Soft, false);
+            Round(new Rect(W / 2 - 5 * u, 17.2f * u, 10 * u, 0.7f * u), Accent, 0.35f * u);
+            float bw = Mathf.Min(78 * u, W * 0.88f), bh = 8.2f * u, x = (W - bw) / 2, y = 20.5f * u, gap = 1.8f * u, half = (bw - gap) / 2;
+            if (Btn(new Rect(x, y, bw, bh * 1.3f), "Continuar", Kind.Primary, 4.8f)) { page = Page.None; game.Resume(); }
+            y += bh * 1.3f + gap + 1.2f * u;
+            if (Btn(new Rect(x, y, bw, bh), "Trocar de personagem")) { cursor = game.PlayerIndex; Open(Page.Picker); }
+            y += bh + gap;
+            if (Btn(new Rect(x, y, half, bh), "Ajustes")) Open(Page.Settings);
+            if (Btn(new Rect(x + half + gap, y, half, bh), game.TruckManual ? "Carreta: piloto auto" : "Recomeçar"))
             { if (game.TruckManual) game.TruckAuto(); else game.StartGame(); page = Page.None; game.Resume(); }
-            y += gap;
-            if (B(new Rect(x, y, half, bh), "⚡  Combos")) Open(Page.Combos);
-            if (B(new Rect(x + half + 1.5f * u, y, half, bh), "🎮  Controles")) Open(Page.Controls);
-            y += gap;
-            if (B(new Rect(x, y, half, bh), "🎵  Próxima música")) game.NextMusic();
-            if (B(new Rect(x + half + 1.5f * u, y, half, bh), "🏠  Menu principal")) game.GoMenu();
-            y += gap;
-            if (B(new Rect(x, y, half, bh), game.IsNight ? "☀️  Mudar para o dia" : "🌙  Mudar para a noite")) { game.ToggleNight(); page = Page.None; game.Resume(); }
-            if (B(new Rect(x + half + 1.5f * u, y, half, bh), "📷  Câmera: " + Settings.CamNames[Mathf.Clamp(Settings.CamMode, 0, Settings.CamNames.Length - 1)])) game.NextCamera();
+            y += bh + gap;
+            if (Btn(new Rect(x, y, half, bh), "Combos")) Open(Page.Combos);
+            if (Btn(new Rect(x + half + gap, y, half, bh), "Controles")) Open(Page.Controls);
+            y += bh + gap;
+            if (Btn(new Rect(x, y, half, bh), "Próxima música")) game.NextMusic();
+            if (Btn(new Rect(x + half + gap, y, half, bh), "Menu principal")) game.GoMenu();
+            y += bh + gap;
+            if (Btn(new Rect(x, y, half, bh), game.IsNight ? "Mudar para o dia" : "Mudar para a noite")) { game.ToggleNight(); page = Page.None; game.Resume(); }
+            if (Btn(new Rect(x + half + gap, y, half, bh), "Câmera: " + Settings.CamNames[Mathf.Clamp(Settings.CamMode, 0, Settings.CamNames.Length - 1)])) game.NextCamera();
             if (game.MusicTitle != "")
-            {
-                var oa = small.alignment; small.alignment = TextAnchor.UpperCenter;
-                small.normal.textColor = new Color(1f, 0.95f, 0.6f);
-                Lbl(new Rect(x, y + bh + 1.2f * u, bw, 6 * u), "♪ " + game.MusicTitle, small);
-                small.alignment = oa; small.normal.textColor = Color.white;
-            }
+                Txt(new Rect(x, y + bh + 1.5f * u, bw, 5f * u), "Tocando: " + game.MusicTitle, 2.9f, TextAnchor.MiddleCenter, Accent, false);
         }
 
         // ---------------- tela de controles (toque, teclado e controle) ----------------
         void ControlsPage(float W, float H)
         {
-            Title(W, 1 * u, "🎮  CONTROLES", "Tudo que você precisa saber!");
-            float gap = 3 * u, colW = Mathf.Min((W - 8 * u - gap * 2) / 3, 48 * u), x0 = (W - (colW * 3 + gap * 2)) / 2, y0 = 22 * u;
-            float rowH = 6.2f * u, headH = 7 * u;
+            if (Header(W, "Controles", "Tudo que você precisa saber")) page = back;
+            float gap = 3 * u, colW = Mathf.Min((W - 8 * u - gap * 2) / 3, 62 * u), x0 = (W - (colW * 3 + gap * 2)) / 2, y0 = 18f * u;
+            float headH = 7f * u, rowH = Mathf.Min(7f * u, (H - y0 - headH - 5 * u) / 8f);
             void Col(int i, string head, Color hc, (string k, string v)[] rows)
             {
                 float cx = x0 + i * (colW + gap);
-                // Cabeçalho colorido
-                GUI.color = hc; GUI.DrawTexture(new Rect(cx, y0, colW, headH), rr, ScaleMode.StretchToFill, true, 0, hc, 0, 1.8f * u);
-                var oa = lbl.alignment; lbl.alignment = TextAnchor.MiddleCenter;
-                lbl.normal.textColor = new Color(0.1f, 0.05f, 0.02f);
-                Lbl(new Rect(cx, y0, colW, headH), head, lbl);
-                lbl.normal.textColor = Color.white; lbl.alignment = oa;
-
+                var hr = new Rect(cx, y0, colW, headH);
+                Shadow(hr, headH / 2f);
+                Round(hr, hc, headH / 2f);
+                Txt(hr, head, 3.6f, TextAnchor.MiddleCenter, new Color(0.08f, 0.06f, 0.12f));
                 for (int r = 0; r < rows.Length; r++)
                 {
-                    float cy = y0 + headH + 1.5f * u + r * rowH;
-                    Color rowBg = (r % 2 == 0) ? new Color(0.15f, 0.08f, 0.02f, 0.9f) : new Color(0.2f, 0.1f, 0.03f, 0.9f);
-                    GUI.color = rowBg; GUI.DrawTexture(new Rect(cx, cy, colW, rowH - 0.8f * u), rr, ScaleMode.StretchToFill, true, 0, rowBg, 0, 1.5f * u);
-                    GUI.color = new Color(1f, 0.9f, 0.3f);
-                    Lbl(new Rect(cx + 1.5f * u, cy, colW * 0.38f, rowH - 0.8f * u), rows[r].k, lbl);
-                    GUI.color = Color.white;
-                    Lbl(new Rect(cx + colW * 0.4f, cy, colW * 0.6f, rowH - 0.8f * u), rows[r].v, lbl);
+                    float cy = y0 + headH + 1.6f * u + r * rowH;
+                    var rr2 = new Rect(cx, cy, colW, rowH - 0.9f * u);
+                    Round(rr2, r % 2 == 0 ? Glass : new Color(1, 1, 1, 0.05f), 1.6f * u);
+                    Txt(new Rect(cx + 1.6f * u, cy, colW * 0.38f, rowH - 0.9f * u), rows[r].k, 2.9f, TextAnchor.MiddleLeft, hc);
+                    Txt(new Rect(cx + colW * 0.41f, cy, colW * 0.57f, rowH - 0.9f * u), rows[r].v, 2.8f, TextAnchor.MiddleLeft, Color.white, false);
                 }
             }
-            Col(0, "👆 TOQUE", new Color(0.2f, 0.55f, 0.95f, 1f), new[] {
-                ("👆 Joystick", "mover (lado esquerdo)"), ("👉 Arrastar", "girar a câmera (direita)"), ("🦘 PULAR", "pular / parkour"),
-                ("🏃 CORRER", "alterna correr/andar"), ("⚡ MANOBRAS", "abre acrobacias e dança"), ("🚛 SUBIR/DIRIGIR", "perto da carreta"),
-                ("⏸ II", "pausa, troca, câmera, dia/noite"), ("🗺️ Mapa", "toque para ampliar") });
-            Col(1, "⌨️ TECLADO", new Color(0.15f, 0.7f, 0.4f, 1f), new[] {
+            Col(0, "TOQUE", Cyan, new[] {
+                ("Joystick", "mover (lado esquerdo)"), ("Arrastar", "girar a câmera (direita)"), ("PULAR", "pular / parkour"),
+                ("CORRER", "alterna correr/andar"), ("MANOBRAS", "abre acrobacias e dança"), ("SUBIR/DIRIGIR", "perto da carreta"),
+                ("Botão II", "pausa, troca, câmera, dia/noite"), ("Mapa", "toque para ampliar") });
+            Col(1, "TECLADO", new Color(0.40f, 0.85f, 0.55f), new[] {
                 ("WASD / setas", "mover"), ("Mouse (dir.)", "câmera"), ("Espaço", "pular / parkour"), ("Shift", "correr / andar"),
                 ("Q  E  R", "mortal, flip, pirueta"), ("Z  X  T", "rolar, deslizar, ninja"), ("G  F  V", "dançar, subir, dirigir"),
-                ("C  N  Tab  Esc", "câmera, dia/noite, trocar, pausa") });
-            Col(2, "🎮 CONTROLE", new Color(0.95f, 0.35f, 0.6f, 1f), new[] {
-                ("Analógicos", "mover / câmera"), ("A / ✕", "pular / parkour"), ("B / ○", "dançar / subir / buzina"), ("X/□  Y/△", "mortal, flip"),
-                ("RB / R1", "correr / andar"), ("LB+L1 + A B X Y", "rolar, deslizar, pirueta, ninja"), ("D-pad", "↑dançar ↓dirigir ←câmera →trocar"),
+                ("C N Tab Esc", "câmera, dia/noite, trocar, pausa") });
+            Col(2, "CONTROLE", Pink, new[] {
+                ("Analógicos", "mover / câmera"), ("A", "pular / parkour"), ("B", "dançar / subir / buzina"), ("X  Y", "mortal, flip"),
+                ("RB", "correr / andar"), ("LB + A B X Y", "rolar, deslizar, pirueta, ninja"), ("D-pad", "cima dança · baixo dirige · esq. câmera · dir. troca"),
                 ("Start / Select", "pausa / dia e noite") });
-            float bw = 50 * u, bh = 10 * u;
-            if (B(new Rect((W - bw) / 2, H - bh - 3 * u, bw, bh), "⬅  Voltar")) page = back;
         }
     }
 }
