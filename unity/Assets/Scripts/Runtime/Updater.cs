@@ -327,10 +327,10 @@ namespace CarretaJoy
                 yield return new WaitForSecondsRealtime(0.5f);
             }
             if (!Failed && !instalou) { Failed = true; Status = "Instalação demorou demais. Tente novamente."; }
+            act?.Dispose(); player?.Dispose(); up?.Dispose();
 #else
             Status = "Arquivo baixado em " + file;
 #endif
-            act?.Dispose(); player?.Dispose(); up?.Dispose();
             Busy = false;
         }
     }
