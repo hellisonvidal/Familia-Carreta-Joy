@@ -14,6 +14,8 @@ namespace CarretaJoy
             ("police", 4.6f), ("van", 5.0f), ("delivery", 5.6f), ("truck", 6.2f), ("ambulance", 5.8f), ("garbage-truck", 7.0f), ("firetruck", 7.5f) };
         static readonly float[] Weight = { 6, 3, 4, 5, 3, 3, 1, 3, 2, 2, 1, 1, 0.5f };
 
+        const float REMOVED_SPEED = -999f;
+
         class Car
         {
             public Transform t; public Transform model; public readonly List<Transform> wheels = new List<Transform>(); public float wheelR = 0.35f;
@@ -42,7 +44,7 @@ namespace CarretaJoy
         }
         public void SetTruck(Truck t) { truck = t; }
 
-        int Max => Settings.Quality == 0 ? 6 : Settings.Quality == 1 ? 12 : 18;
+        int Max => Settings.Quality == 0 ? 12 : Settings.Quality == 1 ? 22 : 32;
         float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
 
         int PickModel()
@@ -52,6 +54,22 @@ namespace CarretaJoy
             for (int i = 0; i < weights.Count; i++) { x -= weights[i]; if (x <= 0) return i; }
             return 0;
         }
+
+        // Cores variadas para os carros do trânsito
+        static readonly Color[] CarColors = {
+            new Color(0.85f, 0.15f, 0.15f),  // vermelho
+            new Color(0.15f, 0.35f, 0.75f),  // azul
+            new Color(0.9f, 0.75f, 0.1f),    // amarelo
+            new Color(0.2f, 0.65f, 0.25f),   // verde
+            new Color(0.9f, 0.9f, 0.92f),    // branco
+            new Color(0.15f, 0.15f, 0.18f),  // preto
+            new Color(0.55f, 0.55f, 0.6f),   // cinza
+            new Color(0.65f, 0.3f, 0.15f),   // marrom
+            new Color(0.8f, 0.4f, 0.1f),     // laranja
+            new Color(0.5f, 0.2f, 0.55f),    // roxo
+            new Color(0.1f, 0.6f, 0.65f),    // ciano
+            new Color(0.95f, 0.45f, 0.6f),   // rosa
+        };
 
         Car Build(int k)
         {
@@ -64,7 +82,11 @@ namespace CarretaJoy
             {
                 if (tr.name.StartsWith("wheel")) { car.wheels.Add(tr); if (tr.name.Contains("front")) fl = tr; else if (tr.name.Contains("back")) bl = tr; }
             }
-            foreach (var r in m.GetComponentsInChildren<Renderer>()) { if (mat != null) r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; }
+            // Cor aleatória para cada carro (instancia material único)
+            Color carColor = CarColors[rnd.Next(CarColors.Length)];
+            var carMat = new Material(mat);
+            carMat.SetColor("_BaseColor", carColor);
+            foreach (var r in m.GetComponentsInChildren<Renderer>()) { r.sharedMaterial = carMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; }
             // vira o modelo para a frente ficar em +Z (das rodas de trás para as da frente)
             if (fl != null && bl != null)
             {
@@ -86,7 +108,7 @@ namespace CarretaJoy
             }
             var col = root.AddComponent<BoxCollider>();
             col.center = new Vector3(0, 0.8f, 0); col.size = new Vector3(1.9f, 1.6f, car.len * 0.95f);
-            foreach (var tr in root.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = 2;
+            foreach (var tr in root.GetComponentsInChildren<Transform>(true)) tr.gameObject.layer = 10; // Traffic layer
             return car;
         }
 
@@ -95,15 +117,16 @@ namespace CarretaJoy
             if (prefabs.Count == 0) return false;
             var roads = city.RoadsNear(focus, 260f, true);
             if (roads.Count == 0) return false;
-            for (int tries = 0; tries < 6; tries++)
+            for (int tries = 0; tries < 8; tries++)
             {
                 var r = roads[rnd.Next(roads.Count)];
                 int seg = rnd.Next(r.pts.Length - 1);
                 float u = R(0, 1);
                 var pos = Vector2.Lerp(r.pts[seg], r.pts[seg + 1], u);
                 float d = Vector2.Distance(pos, new Vector2(focus.x, focus.z));
-                if (d < 60f || d > 250f) continue;
-                if (TooClose(pos, 12f)) continue;
+                if (d < 50f || d > 250f) continue;
+                if (TooClose(pos, 10f)) continue;  // reduzido de 12f para 10f
+                if (TooCloseToTruck(pos)) continue; // evita spawnar em cima da carreta
                 var car = Build(PickModel());
                 car.path = r.pts; car.seg = seg; car.u = u; car.dir = rnd.Next(2) == 0 ? 1 : -1;
                 car.cruise = R(7f, 11f) * (r.width >= 8 ? 1.25f : 1f); car.speed = car.cruise;
@@ -118,6 +141,12 @@ namespace CarretaJoy
         {
             foreach (var c in cars) { var q = c.t.position; if ((new Vector2(q.x, q.z) - p).sqrMagnitude < dmin * dmin) return true; }
             return false;
+        }
+
+        bool TooCloseToTruck(Vector2 p)
+        {
+            if (truck == null) return false;
+            return (new Vector2(truck.transform.position.x, truck.transform.position.z) - p).sqrMagnitude < 30f * 30f;
         }
 
         // posição na faixa da direita (mão brasileira), virado no sentido da rua
@@ -152,10 +181,12 @@ namespace CarretaJoy
                 if ((c.t.position - focus).sqrMagnitude > 330f * 330f) { Destroy(c.t.gameObject); cars.RemoveAt(i); }
             }
             spawnT -= dt;
-            if (cars.Count < Max && spawnT <= 0) { spawnT = 0.4f; Spawn(focus); }
+            // Spawn mais frequente quando há poucos carros
+            float spawnInterval = cars.Count < Max * 0.5f ? 0.15f : 0.3f;
+            if (cars.Count < Max && spawnT <= 0) { spawnT = spawnInterval; Spawn(focus); }
             foreach (var c in cars) Drive(c, dt);
             for (int i = cars.Count - 1; i >= 0; i--)
-                if (cars[i].speed < -900f) { Destroy(cars[i].t.gameObject); cars.RemoveAt(i); }
+                if (cars[i].speed <= REMOVED_SPEED) { Destroy(cars[i].t.gameObject); cars.RemoveAt(i); }
         }
 
         void Drive(Car c, float dt)
@@ -171,7 +202,7 @@ namespace CarretaJoy
                 if (truck.BodyNear(p, f, c.t.right, c.len, look, 1.0f)) { want = 0; yieldTruck = true; }
             }
             c.stuckT = (yieldTruck && c.speed < 0.2f) ? c.stuckT + dt : 0f;
-            if (c.stuckT > 6f) c.speed = -999f;   // travado de frente com a carreta: some (retirado no Tick)
+            if (c.stuckT > 6f) c.speed = REMOVED_SPEED;   // travado de frente com a carreta: some (retirado no Tick)
             if (Blocked != null && Blocked(p + f * (c.len / 2f + 3f), 3.5f)) want = 0;
             foreach (var o in cars)
             {
@@ -180,7 +211,7 @@ namespace CarretaJoy
                 float ahead = Vector3.Dot(d, f);
                 if (ahead > 0 && ahead < c.len / 2f + o.len / 2f + 4f && Mathf.Abs(Vector3.Dot(d, c.t.right)) < 1.6f) { want = Mathf.Min(want, Mathf.Max(0, o.speed - 1f)); }
             }
-            if (c.speed < -900f) return;
+            if (c.speed <= REMOVED_SPEED) return;
             c.speed = Mathf.MoveTowards(c.speed, want, (want < c.speed ? 12f : 2.5f) * dt);
             // avança pela rua; no fim procura uma rua que continue dali ou faz o retorno
             Vector2 a = c.path[c.seg], b = c.path[c.seg + 1];

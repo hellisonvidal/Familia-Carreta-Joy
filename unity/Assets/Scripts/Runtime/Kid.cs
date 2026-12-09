@@ -481,7 +481,7 @@ namespace CarretaJoy
             if (soles == null)
             {
                 var an = model != null ? model.GetComponent<Animator>() : null;
-                if (an == null || !an.isHuman) { soles = new Transform[0]; return 0; }
+                if (an == null || !an.isHuman) { soles = new Transform[0]; return transform.position.y; }
                 var l = new List<Transform>();
                 foreach (var hb in new[] { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot, HumanBodyBones.LeftToes, HumanBodyBones.RightToes })
                 { var t = an.GetBoneTransform(hb); if (t != null) l.Add(t); }
@@ -489,7 +489,7 @@ namespace CarretaJoy
             }
             float y = float.MaxValue;
             foreach (var t in soles) y = Mathf.Min(y, t.position.y);
-            return y == float.MaxValue ? 0 : y;
+            return y == float.MaxValue ? transform.position.y : y;
         }
 
         void LateUpdate()

@@ -82,13 +82,14 @@ namespace CarretaJoy
                 if (old != null && old != clip) Resources.UnloadAsset(old);
                 bpm = t.bpm; NowPlaying = t.title;
                 OnTrack?.Invoke(t.title);
+                System.Threading.Interlocked.Exchange(ref n, 0); // reset beat counter when switching tracks
                 return;
             }
         }
 
         void Update()
         {
-            if (synth) { Beat = (float)(n / sr * bpm / 60.0); return; }
+            if (synth) { Beat = (float)(System.Threading.Interlocked.Read(ref n) / sr * bpm / 60.0); return; }
             src.volume = on ? volume : 0f;
             Beat = src.time * bpm / 60f;
             // acabou: a próxima (o jogo pausado ou em segundo plano não conta)
@@ -149,7 +150,7 @@ namespace CarretaJoy
 
                 o = (float)System.Math.Tanh(o * 1.2f) * vol;
                 for (int c = 0; c < ch; c++) data[i + c] = o;
-                n++;
+                System.Threading.Interlocked.Increment(ref n);
             }
         }
     }

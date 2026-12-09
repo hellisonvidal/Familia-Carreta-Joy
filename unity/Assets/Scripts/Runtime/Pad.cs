@@ -28,7 +28,9 @@ namespace CarretaJoy
         {
             float m = v.magnitude;
             if (m < d) return Vector2.zero;
-            return v / m * Mathf.Clamp01((m - d) / (1 - d));
+            // Suave: evita salto brusco na borda do deadzone
+            float scale = Mathf.Clamp01((m - d) / (1 - d));
+            return v * (scale / m);
         }
 
         public static void Update()

@@ -21,6 +21,7 @@ namespace CarretaJoy.EditorTools
         public const string VERSION = "0.10.44";
         public const int VERSION_CODE = 58;
         const string SCENE = "Assets/Scenes/Main.unity";
+        const int PAD_AXIS_COUNT = 14; // número de eixos PadAxis1..N no Input Manager
 
         [MenuItem("Carreta Joy/Preparar projeto")]
         public static void Setup()
@@ -135,14 +136,14 @@ namespace CarretaJoy.EditorTools
         }
 
         // ---------------- controle de videogame ----------------
-        /// <summary>Eixos "PadAxis1".."PadAxis14" (todos os controles) no Input Manager clássico.</summary>
+        /// <summary>Eixos "PadAxis1".."PadAxisN" (todos os controles) no Input Manager clássico.</summary>
         static void SetupInputAxes()
         {
             var objs = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/InputManager.asset");
             if (objs == null || objs.Length == 0) { Debug.LogWarning("InputManager.asset não encontrado"); return; }
             var so = new SerializedObject(objs[0]);
             var axes = so.FindProperty("m_Axes");
-            for (int i = 1; i <= 14; i++)
+            for (int i = 1; i <= PAD_AXIS_COUNT; i++)
             {
                 string name = "PadAxis" + i;
                 bool exists = false;
@@ -168,7 +169,7 @@ namespace CarretaJoy.EditorTools
                 a.FindPropertyRelative("joyNum").intValue = 0;      // qualquer controle
             }
             so.ApplyModifiedPropertiesWithoutUndo();
-            Log("eixos do controle prontos");
+            Log($"eixos do controle prontos (PadAxis1..{PAD_AXIS_COUNT})");
         }
 
         // ---------------- materiais ----------------

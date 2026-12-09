@@ -38,6 +38,7 @@ namespace CarretaJoy
         string copyTrick;
         float festaAcc, menuOrbit;
         bool tricksOpen = true;
+        float playerDanceAcc, groupDanceAcc; // separados para evitar conflito de pontuação
 
         public int CharCount => ROSTER.Length;
         public string CharName(int i) => ROSTER[Mathf.Clamp(i, 0, ROSTER.Length - 1)].nome;
@@ -196,7 +197,9 @@ namespace CarretaJoy
             PlaceAtStart();
             if (crew.Count > 0) SetPlayer(Mathf.Clamp(Settings.StartChar, 0, crew.Count - 1));
             score = 0; ui.Score = "0"; festa = 0;
+            playerDanceAcc = 0f; groupDanceAcc = 0f;
             copyDelay.Clear(); copyTrick = null; olaDelay.Clear();
+            crewAI.Clear();
             pending = null; lastBtn = null; chain = 0; wasTrick = false;
             if (group) { group = false; rig.distance = savedDist; }
             playing = true;
@@ -361,6 +364,7 @@ namespace CarretaJoy
         {
             if (!Driving)
             {
+                if (truck == null) return;
                 if (!force && truck.DistanceTo(player.transform.position) > 6f) { ui.ShowToast("Chegue perto da carreta!"); return; }
                 player.ResetState();
                 Driving = true;
@@ -446,7 +450,7 @@ namespace CarretaJoy
             Vector3 focus = Driving ? truck.transform.position : player.transform.position;
             city.EnsureLoaded(focus, false);
             truck.Tick(dt, player.transform.position, player.OnTruck || player.Busy || Driving, music.Beat);
-            if (truck.Stopped && !Driving && (player.OnTruck || truck.DistanceTo(player.transform.position) < 12f) && player.Dancing) { festaAcc += dt; if (festaAcc > 1f) { festaAcc = 0; AddScore(10, null); } }
+            if (truck.Stopped && !Driving && (player.OnTruck || truck.DistanceTo(player.transform.position) < 12f) && player.Dancing) { playerDanceAcc += dt; if (playerDanceAcc > 1f) { playerDanceAcc = 0; AddScore(10, null); } }
             people.Tick(focus, dt, truck.Stopped);
             traffic.Tick(focus, dt);
 
@@ -667,7 +671,7 @@ namespace CarretaJoy
                 }
                 k.Tick(Vector3.zero, dt);
             }
-            festaAcc += dt; if (festaAcc > 1f) { festaAcc = 0; AddScore(15, null); }
+            groupDanceAcc += dt; if (groupDanceAcc > 1f) { groupDanceAcc = 0; AddScore(15, null); }
             groupT -= dt;
             if (groupT <= 0) EndGroup();
         }
@@ -832,7 +836,9 @@ namespace CarretaJoy
                 }
                 else if (dist > 0.85f && !(b.Dancing && dist < 3f))
                 {
-                    wish = b.OnTruck ? (to / dist) * 0.7f : truck.SteerAround(b.transform.position, target) * Mathf.Clamp01(dist / 1.5f);
+                    // Movimento mais suave: interpola direção
+                    Vector3 rawWish = b.OnTruck ? (to / dist) * 0.7f : truck.SteerAround(b.transform.position, target) * Mathf.Clamp01(dist / 1.5f);
+                    wish = Vector3.Lerp(b.transform.forward * (b.Running ? b.RunSpeed : b.WalkSpeed), rawWish, 0.4f);
                     b.Running = dist > 3.5f || p.HorizontalSpeed > p.WalkSpeed * 1.15f;
                 }
                 if (!b.OnTruck && p.Grounded && b.Grounded && p.transform.position.y - b.transform.position.y > 0.6f && dist < 3f) b.Jump();
@@ -881,7 +887,8 @@ namespace CarretaJoy
                     zOff = 3.5f - (k / 2) * 2.6f,
                     retargetT = 2f + k * 0.6f,
                     climbT = 18f + k * 5f,
-                    trickT = 8f + k * 2.5f
+                    trickT = 8f + k * 2.5f,
+                    lastPos = b.transform.position
                 };
                 crewAI[b] = ai;
             }
@@ -1006,9 +1013,17 @@ namespace CarretaJoy
             ai.trickT -= dt;
             if (playing && ai.trickT <= 0f && b.Grounded && !b.Busy && b.Trick == null && leadDist < 5f)
             {
-                ai.trickT = Random.Range(10f, 20f);
-                if (Random.value < 0.45f) b.Jump();
-                else b.DoTrick(StreetTricks[Random.Range(0, StreetTricks.Length)], false);
+                ai.trickT = Random.Range(25f, 45f); // menos frequente (era 10-20s)
+                if (Random.value < 0.3f) b.Jump();
+                else if (Random.value < 0.6f) b.DoTrick(StreetTricks[Random.Range(0, StreetTricks.Length)], false);
+                // 40% chance de não fazer nada (apenas continua andando)
+            }
+            // Suaviza o wish para movimento mais natural
+            if (wish.sqrMagnitude > 0.01f)
+            {
+                var currWish = b.transform.forward * (b.Running ? b.RunSpeed : b.WalkSpeed);
+                currWish.y = 0;
+                wish = Vector3.Lerp(currWish, wish, 0.3f); // interpolação suave
             }
             b.Tick(wish, dt);
             CheckCrewStuck(b, ai, dt, wish.sqrMagnitude > 0.16f);

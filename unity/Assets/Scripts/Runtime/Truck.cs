@@ -324,7 +324,8 @@ namespace CarretaJoy
         float yaw;
         public float ManualSpeed => speed;
 
-        const int WallMask = 1 << 0;   // prédios/paredes ficam na layer 0 (chão = 8, personagens/carreta = 2)
+        const int WallMask = 1 << 0;   // prédios/paredes ficam na layer 0 (chão = 8)
+        const int TrafficMask = 1 << 10; // carros do trânsito na layer 10
 
         /// <summary>
         /// Posição livre na RUA ao lado da carreta (side = -1 esquerda / +1 direita),
@@ -613,7 +614,7 @@ namespace CarretaJoy
         /// <summary>Tem algum carro do trânsito dentro da caixa (mundo)? Usado para a carreta nunca bater neles.</summary>
         public static bool CarInBox(Vector3 center, Vector3 half, Quaternion rot)
         {
-            int n = Physics.OverlapBoxNonAlloc(center, half, carHits, rot, 1 << 2, QueryTriggerInteraction.Ignore);
+            int n = Physics.OverlapBoxNonAlloc(center, half, carHits, rot, TrafficMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++) if (carHits[i] != null && carHits[i].name == "Carro") return true;
             return false;
         }

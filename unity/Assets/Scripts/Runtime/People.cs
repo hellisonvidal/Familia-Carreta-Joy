@@ -34,7 +34,7 @@ namespace CarretaJoy
         AudioClip[] shouts; AudioClip claps, crowd;
         readonly List<Person> street = new List<Person>(), riders = new List<Person>();
         readonly System.Random rnd = new System.Random(7);
-        public int MaxStreet = 18;
+        public int MaxStreet = 35;
         float spawnT, crowdT;
         AudioSource voice;
 
@@ -63,7 +63,7 @@ namespace CarretaJoy
             call = KidClips.Load("Animations/Livres/Chamar_Loop") ?? wave;
             shouts = new[] { Resources.Load<AudioClip>("Sounds/Grito_1"), Resources.Load<AudioClip>("Sounds/Grito_2"), Resources.Load<AudioClip>("Sounds/Uuu") };
             claps = Resources.Load<AudioClip>("Sounds/Palmas"); crowd = Resources.Load<AudioClip>("Sounds/Torcida");
-            voice = gameObject.AddComponent<AudioSource>(); voice.playOnAwake = false; voice.spatialBlend = 0f;
+            voice = gameObject.AddComponent<AudioSource>(); voice.playOnAwake = false; voice.spatialBlend = 1f; // 3D audio para gritos/aplausos
             SeatRiders();
         }
 
@@ -105,6 +105,8 @@ namespace CarretaJoy
             var clothes = female ? clothesF : clothesM;
             var body = clothes.Count > 0 ? clothes[rnd.Next(clothes.Count)] : null;
             var hair = hairMats.Count > 0 ? hairMats[rnd.Next(hairMats.Count)] : null;
+            // Variação de cor na roupa para mais diversidade (mesma textura, tons diferentes)
+            Color clothTint = Color.HSVToRGB((float)rnd.NextDouble(), 0.15f + (float)rnd.NextDouble() * 0.2f, 0.85f + (float)rnd.NextDouble() * 0.15f);
             // altura pela caixa das partes no mundo (o modelo vem girado do Blender)
             Bounds bb = new Bounds(root.transform.position, Vector3.zero); bool any = false;
             foreach (var smr in m.GetComponentsInChildren<SkinnedMeshRenderer>())
@@ -115,7 +117,13 @@ namespace CarretaJoy
                 smr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 string pn = smr.gameObject.name;
                 var mat = pn.StartsWith("Corpo") ? body : pn.StartsWith("Cabelo") ? hair : pn.StartsWith("Olhos") ? eyeMat : pn.StartsWith("Sobr") ? browMat : body;
-                if (mat != null) smr.sharedMaterial = mat;
+                if (mat != null)
+                {
+                    // Cria material único com tint para cada pessoa
+                    var uniqueMat = new Material(mat);
+                    if (pn.StartsWith("Corpo")) uniqueMat.SetColor("_BaseColor", clothTint);
+                    smr.sharedMaterial = uniqueMat;
+                }
                 if (!any) { bb = smr.bounds; any = true; } else bb.Encapsulate(smr.bounds);
             }
             var an = m.GetComponent<Animator>();
@@ -181,27 +189,28 @@ namespace CarretaJoy
             // escolhe uma rua carregada, perto mas fora do foco
             var roads = city.RoadsNear(focus, 140f);
             if (roads.Count == 0) return false;
-            for (int tries = 0; tries < 6; tries++)
+            for (int tries = 0; tries < 8; tries++)
             {
                 var r = roads[rnd.Next(roads.Count)];
-                if (r.pts.Length < 2 || r.unpaved) continue;
+                if (r.pts.Length < 2 || r.unpaved || !r.sidewalk) continue; // só ruas COM calçada
                 int seg = rnd.Next(r.pts.Length - 1);
                 float u = Random(0, 1);
                 Vector2 a = r.pts[seg], b = r.pts[seg + 1];
                 Vector2 pos = Vector2.Lerp(a, b, u);
                 float d = Vector2.Distance(pos, new Vector2(focus.x, focus.z));
                 if (d < 25f || d > 140f) continue;
-                // calçada: ao lado da rua
+                // calçada: ao lado da rua, mais afastada (2.5m da borda da pista)
                 var dir = (b - a).normalized; var nrm = new Vector2(-dir.y, dir.x);
                 float side = rnd.Next(2) == 0 ? 1 : -1;
-                var off = nrm * side * (r.width / 2f + 1.3f);
+                float sidewalkOffset = r.width / 2f + 2.5f; // mais longe da pista
+                var off = nrm * side * sidewalkOffset;
                 var p = Spawn(Random(1.55f, 1.85f));
                 if (p == null) return false;
                 p.path = new Vector2[r.pts.Length];
                 for (int i = 0; i < r.pts.Length; i++)
                 {
                     Vector2 dd = i < r.pts.Length - 1 ? (r.pts[i + 1] - r.pts[i]).normalized : (r.pts[i] - r.pts[i - 1]).normalized;
-                    p.path[i] = r.pts[i] + new Vector2(-dd.y, dd.x) * side * (r.width / 2f + 1.3f);
+                    p.path[i] = r.pts[i] + new Vector2(-dd.y, dd.x) * side * sidewalkOffset;
                 }
                 p.seg = seg; p.u = u; p.dir = rnd.Next(2) == 0 ? 1 : -1;
                 p.speed = Random(1.0f, 1.45f);
@@ -223,14 +232,16 @@ namespace CarretaJoy
         public void Tick(Vector3 focus, float dt, bool truckStopped)
         {
             if (city == null) return;
-            int max = Settings.Quality == 0 ? MaxStreet / 2 : Settings.Quality == 1 ? MaxStreet : MaxStreet + 8;
+            int max = Settings.Quality == 0 ? MaxStreet / 2 : Settings.Quality == 1 ? MaxStreet : MaxStreet + 15;
             for (int i = street.Count - 1; i >= 0; i--)
             {
                 var p = street[i];
                 if (p.go == null || (p.go.transform.position - focus).sqrMagnitude > 175f * 175f) { Kill(p); street.RemoveAt(i); }
             }
             spawnT -= dt;
-            if (street.Count < max && spawnT <= 0) { spawnT = 0.25f; SpawnOnStreet(focus); }
+            // Spawn mais frequente quando há poucas pessoas
+            float spawnInterval = street.Count < max * 0.5f ? 0.1f : 0.18f;
+            if (street.Count < max && spawnT <= 0) { spawnT = spawnInterval; SpawnOnStreet(focus); }
 
             Vector3 tp = truck != null ? truck.transform.position : new Vector3(1e6f, 0, 0);
             foreach (var p in street) TickStreet(p, dt, tp);
@@ -297,6 +308,14 @@ namespace CarretaJoy
                 else if (p.u < 0) { if (p.seg > 0) { p.seg--; p.u = 1; } else { p.u = 0; p.dir = 1; } }
                 a = p.path[p.seg]; b = p.path[p.seg + 1];
                 var pos = Vector2.Lerp(a, b, p.u);
+                // Verificação de segurança: se saiu da calçada (perto do centro da rua), puxa de volta
+                var roadCenter = (a + b) * 0.5f;
+                var toRoad = new Vector2(tr.position.x, tr.position.z) - roadCenter;
+                float roadHalfWidth = Vector2.Distance(a, b) > 0.1f ? Vector2.Distance(a, b) * 0.5f : 4f; // estimativa
+                if (toRoad.magnitude < roadHalfWidth + 1.5f) // muito perto do centro da rua
+                {
+                    pos = p.path[p.seg] + (pos - p.path[p.seg]).normalized * (roadHalfWidth + 2.5f); // empurra para calçada
+                }
                 tr.position = Ground(pos);
                 var d = (b - a) * p.dir;
                 if (d.sqrMagnitude > 0.0001f)

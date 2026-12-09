@@ -220,7 +220,6 @@ namespace CarretaJoy
             if (B["correr"].pressed && B["correr"].toggled && B["andar"].visible) { B["correr"].pressed = false; B["andar"].pressed = true; }
 
             // controle de videogame
-            Pad.Update();
             if (Pad.Connected)
             {
                 if (Move == Vector2.zero) Move = Pad.Left;

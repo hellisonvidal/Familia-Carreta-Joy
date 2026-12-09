@@ -57,12 +57,41 @@ namespace CarretaJoy
         Rect groundRect;
         Mesh treeRound, treeArauc;
 
-        static readonly Color[] HouseCols = { new Color(0.97f, 0.95f, 0.88f), new Color(0.98f, 0.88f, 0.6f), new Color(0.72f, 0.85f, 0.95f), new Color(0.98f, 0.78f, 0.65f),
-                                              new Color(0.75f, 0.92f, 0.78f), new Color(0.85f, 0.85f, 0.85f), new Color(0.97f, 0.75f, 0.8f), new Color(0.92f, 0.83f, 0.7f) };
-        static readonly Color[] AptCols = { new Color(0.95f, 0.94f, 0.9f), new Color(0.86f, 0.8f, 0.7f), new Color(0.7f, 0.72f, 0.75f), new Color(0.78f, 0.62f, 0.5f),
-                                            new Color(0.6f, 0.68f, 0.78f), new Color(0.9f, 0.88f, 0.8f) };
-        static readonly Color[] ShopCols = { new Color(0.9f, 0.3f, 0.25f), new Color(0.98f, 0.82f, 0.25f), new Color(0.3f, 0.55f, 0.9f), new Color(0.35f, 0.75f, 0.45f),
-                                             new Color(0.97f, 0.96f, 0.94f), new Color(0.98f, 0.6f, 0.2f) };
+        // Cores mais realistas e variadas para edifícios (tons terrosos, pastéis suaves, concreto)
+        static readonly Color[] HouseCols = {
+            new Color(0.92f, 0.88f, 0.82f),  // bege claro
+            new Color(0.85f, 0.78f, 0.68f),  // terracota claro
+            new Color(0.78f, 0.82f, 0.88f),  // azul acinzentado claro
+            new Color(0.88f, 0.75f, 0.65f),  // salmão suave
+            new Color(0.72f, 0.82f, 0.75f),  // verde musgo claro
+            new Color(0.82f, 0.82f, 0.82f),  // cinza concreto
+            new Color(0.88f, 0.72f, 0.68f),  // tijolo suave
+            new Color(0.85f, 0.8f, 0.72f),   // areia
+            new Color(0.78f, 0.85f, 0.88f),  // azul pastel
+            new Color(0.9f, 0.85f, 0.78f),   // creme
+            new Color(0.75f, 0.78f, 0.72f),  // cinza verde
+            new Color(0.88f, 0.82f, 0.75f),  // pedra
+        };
+        static readonly Color[] AptCols = {
+            new Color(0.88f, 0.86f, 0.82f),  // concreto claro
+            new Color(0.8f, 0.75f, 0.68f),   // concreto envelhecido
+            new Color(0.72f, 0.7f, 0.72f),   // cinza azulado
+            new Color(0.72f, 0.62f, 0.55f),  // tijolo antigo
+            new Color(0.65f, 0.7f, 0.78f),   // azul cinza
+            new Color(0.82f, 0.8f, 0.75f),   // bege cimento
+            new Color(0.75f, 0.72f, 0.68f),  // cimento queimado
+            new Color(0.8f, 0.78f, 0.72f),   // argamassa
+        };
+        static readonly Color[] ShopCols = {
+            new Color(0.85f, 0.35f, 0.3f),   // vermelho tijolo
+            new Color(0.9f, 0.7f, 0.25f),    // ocre
+            new Color(0.35f, 0.5f, 0.8f),    // azul comercial
+            new Color(0.4f, 0.65f, 0.45f),   // verde fachada
+            new Color(0.9f, 0.88f, 0.85f),   // branco sujo
+            new Color(0.88f, 0.55f, 0.25f),  // laranja queimado
+            new Color(0.7f, 0.65f, 0.6f),    // rosa velho
+            new Color(0.65f, 0.6f, 0.55f),   // marrom comércio
+        };
 
         // =====================================================================
         // casas de verdade (City Kit Suburban da Kenney, CC0) nos quarteirões perto do jogador
@@ -796,13 +825,19 @@ namespace CarretaJoy
         {
             ground = new Material(Resources.Load<Material>("Materials/Lit"));
             ground.SetTexture("_BaseMap", groundTex); ground.SetColor("_BaseColor", Color.white); ground.SetFloat("_Smoothness", 0.05f);
-            asphalt = Mats.Lit(Color.white, 0.4f); asphalt = new Material(asphalt); asphalt.SetTexture("_BaseMap", asphaltTex);
-            dirt = new Material(Mats.Lit(Color.white, 0.05f)); dirt.SetTexture("_BaseMap", dirtTex);
-            sidewalk = new Material(Mats.Lit(new Color(0.9f, 0.88f, 0.84f), 0.15f)); if (walkTex) sidewalk.SetTexture("_BaseMap", walkTex);
+            asphalt = Mats.Lit(Color.white, 0.4f); asphalt = new Material(asphalt);
+            if (asphaltTex) asphalt.SetTexture("_BaseMap", asphaltTex); else Debug.LogWarning("[PgCity] asphaltTex não encontrado");
+            dirt = new Material(Mats.Lit(Color.white, 0.05f));
+            if (dirtTex) dirt.SetTexture("_BaseMap", dirtTex); else Debug.LogWarning("[PgCity] dirtTex não encontrado");
+            sidewalk = new Material(Mats.Lit(new Color(0.9f, 0.88f, 0.84f), 0.15f));
+            if (walkTex) sidewalk.SetTexture("_BaseMap", walkTex); else Debug.LogWarning("[PgCity] walkTex não encontrado");
             water = Mats.Lit(new Color(0.18f, 0.42f, 0.62f), 0.92f);
-            roofTile = new Material(Mats.Lit(tileTex ? Color.white : new Color(0.72f, 0.33f, 0.2f), 0.2f)); if (tileTex) roofTile.SetTexture("_BaseMap", tileTex);
-            roofTile2 = new Material(Mats.Lit(tileTex ? new Color(0.8f, 0.72f, 0.7f) : new Color(0.55f, 0.27f, 0.2f), 0.2f)); if (tileTex) roofTile2.SetTexture("_BaseMap", tileTex);
-            roofFlat = new Material(Mats.Lit(new Color(0.8f, 0.8f, 0.8f), 0.15f)); if (slabTex) roofFlat.SetTexture("_BaseMap", slabTex);
+            roofTile = new Material(Mats.Lit(tileTex ? Color.white : new Color(0.72f, 0.33f, 0.2f), 0.2f));
+            if (tileTex) roofTile.SetTexture("_BaseMap", tileTex); else Debug.LogWarning("[PgCity] tileTex não encontrado");
+            roofTile2 = new Material(Mats.Lit(tileTex ? new Color(0.8f, 0.72f, 0.7f) : new Color(0.55f, 0.27f, 0.2f), 0.2f));
+            if (tileTex) roofTile2.SetTexture("_BaseMap", tileTex);
+            roofFlat = new Material(Mats.Lit(new Color(0.8f, 0.8f, 0.8f), 0.15f));
+            if (slabTex) roofFlat.SetTexture("_BaseMap", slabTex); else Debug.LogWarning("[PgCity] slabTex não encontrado");
             trunkMat = Mats.Lit(new Color(0.38f, 0.26f, 0.17f), 0.1f);
             leafMat = Mats.Lit(new Color(0.24f, 0.52f, 0.22f), 0.1f);
             araucariaMat = Mats.Lit(new Color(0.12f, 0.33f, 0.16f), 0.1f);

@@ -16,7 +16,7 @@ namespace CarretaJoy
         public static int StartChar = 0;
         public static int Truck = 0;          // variação da carreta (Truck.Variants)
         public static int TruckSpeed = 0;
-        public static bool SafeDrive = true;  // modo seguro ao dirigir a carreta     // 0 devagar (a turma acompanha a pé), 1 normal, 2 rápida
+        public static bool SafeDrive = true;  // modo seguro ao dirigir a carreta (limita velocidade ~15 km/h)
         public static readonly string[] TruckSpeedNames = { "Devagar", "Normal", "Rápida" };
         public static float TruckSpeedValue => TruckSpeed == 0 ? 3.2f : TruckSpeed == 1 ? 5.5f : 9f;
 
