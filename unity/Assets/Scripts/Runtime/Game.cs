@@ -362,6 +362,7 @@ namespace CarretaJoy
         /// <summary>Entra ou sai do volante da carreta (force: vale de qualquer distância, pelo menu).</summary>
         public void ToggleDrive(bool force)
         {
+            if (player == null) return;
             if (!Driving)
             {
                 if (truck == null) return;
@@ -417,12 +418,13 @@ namespace CarretaJoy
                 city.EnsureLoaded(truck.transform.position, false);
                 people.Tick(truck.transform.position, dt, truck.Stopped);
                 traffic.Tick(truck.transform.position, dt);
-                AccompanyTruckOnStreet(player, crew.Count - 1, dt);
+                if (player != null) AccompanyTruckOnStreet(player, crew.Count - 1, dt);
                 TickCrew(dt);
                 Lights();
                 return;
             }
             if (menuOpen) { horn.Stop(); return; }
+            if (player == null) return;
 
             // botões gerais
             if (ui.Pressed("pausa")) { menu.Open(MenuUI.Page.Pause); return; }
@@ -468,7 +470,6 @@ namespace CarretaJoy
             if (ui.Pressed("correr")) { player.Running = true; ui.ShowToast("Correndo"); }
             if (ui.Pressed("andar")) { player.Running = false; ui.ShowToast("Andando"); }
             ui.B["correr"].toggled = player.Running; ui.B["andar"].toggled = !player.Running;
-            ui.B["correr"].label = player.Running ? "ANDAR" : "CORRER";
             if (ui.Pressed("manobras")) { tricksOpen = !tricksOpen; ui.B["manobras"].toggled = tricksOpen; }
             if (ui.Pressed("pular")) player.Jump();
             foreach (var b in TrickBtns) if (ui.Pressed(b)) OnTrickButton(b);
@@ -836,9 +837,11 @@ namespace CarretaJoy
                 }
                 else if (dist > 0.85f && !(b.Dancing && dist < 3f))
                 {
-                    // Movimento mais suave: interpola direção
+                    // Movimento mais suave: interpola direção normalizada (independente de FPS)
                     Vector3 rawWish = b.OnTruck ? (to / dist) * 0.7f : truck.SteerAround(b.transform.position, target) * Mathf.Clamp01(dist / 1.5f);
-                    wish = Vector3.Lerp(b.transform.forward * (b.Running ? b.RunSpeed : b.WalkSpeed), rawWish, 0.4f);
+                    Vector3 currWish = b.transform.forward; currWish.y = 0f;
+                    if (currWish.sqrMagnitude > 1e-4f) currWish.Normalize();
+                    wish = Vector3.Lerp(currWish, rawWish, 1f - Mathf.Exp(-dt * 10f));
                     b.Running = dist > 3.5f || p.HorizontalSpeed > p.WalkSpeed * 1.15f;
                 }
                 if (!b.OnTruck && p.Grounded && b.Grounded && p.transform.position.y - b.transform.position.y > 0.6f && dist < 3f) b.Jump();
@@ -1018,12 +1021,13 @@ namespace CarretaJoy
                 else if (Random.value < 0.6f) b.DoTrick(StreetTricks[Random.Range(0, StreetTricks.Length)], false);
                 // 40% chance de não fazer nada (apenas continua andando)
             }
-            // Suaviza o wish para movimento mais natural
+            // Suaviza o wish para movimento mais natural (independente de FPS)
             if (wish.sqrMagnitude > 0.01f)
             {
-                var currWish = b.transform.forward * (b.Running ? b.RunSpeed : b.WalkSpeed);
-                currWish.y = 0;
-                wish = Vector3.Lerp(currWish, wish, 0.3f); // interpolação suave
+                var currWish = b.transform.forward;
+                currWish.y = 0f;
+                if (currWish.sqrMagnitude > 1e-4f) currWish.Normalize();
+                wish = Vector3.Lerp(currWish, wish, 1f - Mathf.Exp(-dt * 10f));
             }
             b.Tick(wish, dt);
             CheckCrewStuck(b, ai, dt, wish.sqrMagnitude > 0.16f);

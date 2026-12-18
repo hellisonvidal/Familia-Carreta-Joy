@@ -626,7 +626,7 @@ namespace CarretaJoy
             Round(new Rect(kr.x + knob * 0.3f, kr.y + knob * 0.3f, knob * 0.4f, knob * 0.4f), Accent, knob);
             Txt(new Rect(r.xMax - 12 * u, r.y - 5f * u, 12 * u, 4f * u), Mathf.RoundToInt(v * 100) + "%", 2.8f, TextAnchor.MiddleRight, Accent);
             var e = Event.current;
-            if ((e.type == EventType.MouseDown || e.type == EventType.MouseDrag) && new Rect(r.x - 3 * u, r.y - 1f * u, r.width + 6 * u, r.height + 2f * u).Contains(e.mousePosition))
+            if (CanClick && track.width > 0.001f && (e.type == EventType.MouseDown || e.type == EventType.MouseDrag) && new Rect(r.x - 3 * u, r.y - 1f * u, r.width + 6 * u, r.height + 2f * u).Contains(e.mousePosition))
             { v = Mathf.Clamp01((e.mousePosition.x - track.x) / track.width); e.Use(); }
             return v;
         }
@@ -692,6 +692,12 @@ namespace CarretaJoy
                 ("Analógicos", "mover / câmera"), ("A", "pular / parkour"), ("B", "dançar / subir / buzina"), ("X  Y", "mortal, flip"),
                 ("RB", "correr / andar"), ("LB + A B X Y", "rolar, deslizar, pirueta, ninja"), ("D-pad", "cima dança · baixo dirige · esq. câmera · dir. troca"),
                 ("Start / Select", "pausa / dia e noite") });
+        }
+
+        void OnDestroy()
+        {
+            if (glow != null) Destroy(glow);
+            if (grad != null) Destroy(grad);
         }
     }
 }

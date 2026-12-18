@@ -125,15 +125,16 @@ namespace CarretaJoy.EditorTools
                         // 3. Teste real do HumanPoseHandler (round-trip da T-pose pelo Avatar detecta inversão de preQ/postQ!)
                         try
                         {
-                            var handler = new HumanPoseHandler(animator.avatar, inst.transform);
-                            var pose = new HumanPose();
-                            handler.GetHumanPose(ref pose);
-                            if (pose.muscles != null && pose.muscles.Length > 0)
+                            using (var handler = new HumanPoseHandler(animator.avatar, inst.transform))
                             {
-                                handler.SetHumanPose(ref pose);
-                                CheckWorldPose(animator, "HumanPoseRT", expectForwardZ: false, minFootDot: 0.45f, issues, notes);
+                                var pose = new HumanPose();
+                                handler.GetHumanPose(ref pose);
+                                if (pose.muscles != null && pose.muscles.Length > 0)
+                                {
+                                    handler.SetHumanPose(ref pose);
+                                    CheckWorldPose(animator, "HumanPoseRT", expectForwardZ: false, minFootDot: 0.45f, issues, notes);
+                                }
                             }
-                            handler.Dispose();
                         }
                         catch (Exception ex)
                         {

@@ -193,6 +193,8 @@ namespace CarretaJoy
             // teclado e mouse (computador)
             if (Input.touchCount == 0)
             {
+                if (joyFinger >= 0 || camFinger >= 0) { joyFinger = camFinger = -1; }
+                foreach (var b in B.Values) if (b.finger >= 0) { b.held = false; b.finger = -1; }
                 Vector2 k = new Vector2((Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0),
                                         (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0));
                 if (k != Vector2.zero) Move = k.normalized;
@@ -254,6 +256,7 @@ namespace CarretaJoy
         // ---------------- desenho ----------------
         void OnGUI()
         {
+            if (u <= 0f) Layout();
             if (label == null)
             {
                 label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Overflow, normal = { textColor = Color.white } };
@@ -397,7 +400,7 @@ namespace CarretaJoy
 
         void DrawMap(Rect r, float span)
         {
-            if (MapTex == null) return;
+            if (MapTex == null || MapWorld.width <= 0f || MapWorld.height <= 0f) return;
             GUI.color = new Color(0, 0, 0, 0.45f);
             GUI.DrawTexture(new Rect(r.x - 0.8f * u, r.y - 0.8f * u, r.width + 1.6f * u, r.height + 1.6f * u), rrect);
             GUI.color = Color.white;
@@ -480,6 +483,13 @@ namespace CarretaJoy
                 }
             t.Apply();
             return t;
+        }
+
+        void OnDestroy()
+        {
+            if (circle != null) Destroy(circle);
+            if (rrect != null) Destroy(rrect);
+            if (arrow != null) Destroy(arrow);
         }
     }
 }

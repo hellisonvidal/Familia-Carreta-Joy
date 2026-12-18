@@ -57,11 +57,12 @@ namespace CarretaJoy
 
         public void Build(GameObject prefab, List<Vector3> route, int variant = 0)
         {
+            if (prefab == null || route == null || route.Count == 0) return;
             Variant = Mathf.Clamp(variant, 0, Variants.Length - 1);
             path = route;
             cum = new float[path.Count + 1];
             for (int i = 0; i < path.Count; i++) { cum[i + 1] = cum[i] + Vector3.Distance(path[i], path[(i + 1) % path.Count]); }
-            total = cum[path.Count];
+            total = Mathf.Max(0.01f, cum[path.Count]);
             nextStop = total * 0.25f;
 
             var m = Instantiate(prefab, transform);
@@ -69,6 +70,7 @@ namespace CarretaJoy
             m.transform.localPosition = Vector3.zero;   // mantém a rotação de importação (o FBX do Blender vem deitado com -90° em X)
             // mede o modelo (cabine virada para +Z)
             var rends = m.GetComponentsInChildren<Renderer>();
+            if (rends.Length == 0) return;
             Bounds b = rends[0].bounds; foreach (var r in rends) b.Encapsulate(r.bounds);
             // segurança: se ainda estiver em pé (comprimento na vertical), deita; depois alinha o comprimento com Z
             if (b.size.y > Mathf.Max(b.size.x, b.size.z)) { m.transform.localRotation = Quaternion.Euler(-90, 0, 0) * m.transform.localRotation; b = rends[0].bounds; foreach (var r in rends) b.Encapsulate(r.bounds); }
@@ -260,7 +262,8 @@ namespace CarretaJoy
         public void SetNight(bool n)
         {
             night = n;
-            headL.intensity = headR.intensity = n ? 6f : 0f;
+            if (headL != null) headL.intensity = n ? 6f : 0f;
+            if (headR != null) headR.intensity = n ? 6f : 0f;
             Mats.SetGlow(headMat, new Color(1, 0.97f, 0.85f), n ? 8f : 1.5f);
         }
 
@@ -480,7 +483,7 @@ namespace CarretaJoy
                 if (!Physics.CheckBox(stay + Vector3.up * 2.0f, half, rot, 1 << 0, QueryTriggerInteraction.Ignore))
                     yaw = newYaw;
                 speed = Mathf.MoveTowards(speed, 0f, 18f * dt);
-                if (Mathf.Abs(speed) > 0.5f) speed *= 0.35f;
+                if (Mathf.Abs(speed) > 0.5f) speed *= Mathf.Exp(-10f * dt);
                 Velocity = Vector3.zero;
                 return;
             }
@@ -554,6 +557,8 @@ namespace CarretaJoy
             nextStop = nx;
         }
 
+        float stopCooldown;
+
         public void Tick(float dt, Vector3 player, bool ignorePlayer, float beat)
         {
             if (Returning) { TickReturn(dt); Lights(beat); SpinWheels(lastSteer, dt); return; }
@@ -562,6 +567,7 @@ namespace CarretaJoy
             if (stopTimer > 0) { stopTimer -= dt; speed = Mathf.MoveTowards(speed, 0, 8f * dt); }
             else
             {
+                if (stopCooldown > 0) stopCooldown -= dt;
                 float want = cruise;
                 float dp = DistanceTo(player);
                 // comboio na rua: mantém ritmo confortável e espera quem ficou um pouco para trás
@@ -570,10 +576,11 @@ namespace CarretaJoy
                 if (!ignorePlayer && BlockedAhead(player)) want = 0;          // não atropela ninguém
                 if (CarAhead()) want = 0;                                      // nem bate nos carros do trânsito
                 float ahead = Mathf.Repeat(nextStop - dist, total);
-                if (ahead < 25f) want = Mathf.Min(want, 1.5f + ahead * 0.4f);
-                if (ahead < 0.5f || ahead > total - 1f)
+                if (stopCooldown <= 0 && ahead < 25f) want = Mathf.Min(want, 1.5f + ahead * 0.4f);
+                if (stopCooldown <= 0 && (ahead < 0.5f || ahead > total - 1f))
                 {
                     stopTimer = 15f;
+                    stopCooldown = 6f;
                     if (stopList != null && stopList.Count > 0) PickNextStop();
                     else nextStop = Mathf.Repeat(nextStop + total * 0.25f, total);
                 }
@@ -622,13 +629,19 @@ namespace CarretaJoy
         /// <summary>Há carro à frente no corredor da carreta (largura do corpo + folga, distância que cresce com a velocidade)?</summary>
         bool CarAhead()
         {
-            Physics.SyncTransforms();
             float d = 3.5f + Mathf.Max(0f, speed) * 1.2f;
             var rot = transform.rotation;
             var c = transform.position + transform.forward * (LENGTH / 2f + d / 2f - 0.5f) + Vector3.up * 1.0f;
             if (CarInBox(c, new Vector3(HalfWidth + 0.5f, 0.7f, d / 2f), rot)) return true;
             // lateral: carro encostando no corpo (ex.: contramão em curva)
             return CarInBox(transform.position + Vector3.up * 1.0f, new Vector3(HalfWidth + 0.3f, 0.7f, LENGTH / 2f), rot);
+        }
+
+        void OnDestroy()
+        {
+            if (headMat != null) Destroy(headMat);
+            for (int i = 0; i < neon.Count; i++) if (neon[i] != null) Destroy(neon[i]);
+            neon.Clear();
         }
 
         /// <summary>Corpo da carreta dentro (ou muito perto) do corredor à frente de um carro?</summary>

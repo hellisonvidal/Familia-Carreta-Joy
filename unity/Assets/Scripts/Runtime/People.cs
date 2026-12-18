@@ -120,10 +120,13 @@ namespace CarretaJoy
                 var mat = pn.StartsWith("Corpo") ? body : pn.StartsWith("Cabelo") ? hair : pn.StartsWith("Olhos") ? eyeMat : pn.StartsWith("Sobr") ? browMat : body;
                 if (mat != null)
                 {
-                    // Cria material único com tint para cada pessoa
-                    var uniqueMat = new Material(mat);
-                    if (pn.StartsWith("Corpo")) uniqueMat.SetColor("_BaseColor", clothTint);
-                    smr.sharedMaterial = uniqueMat;
+                    smr.sharedMaterial = mat;
+                    if (pn.StartsWith("Corpo"))
+                    {
+                        var mpb = new MaterialPropertyBlock();
+                        mpb.SetColor("_BaseColor", clothTint);
+                        smr.SetPropertyBlock(mpb);
+                    }
                 }
                 if (!any) { bb = smr.bounds; any = true; } else bb.Encapsulate(smr.bounds);
             }
@@ -281,7 +284,7 @@ namespace CarretaJoy
             for (int i = 0; i < riders.Count; i++)
             {
                 var p = riders[i];
-                if (truck == null || p.seat >= truck.Seats.Count) continue;
+                if (p.go == null || truck == null || p.seat < 0 || p.seat >= truck.Seats.Count) continue;
                 var s = truck.Seats[p.seat];
                 // leve balanço animado no banco ao som da música (nas paradas balança um pouco mais)
                 float sway = Mathf.Sin(tNow * (truckStopped ? 6.5f : 4.2f) + i * 1.1f) * (truckStopped ? 4.5f : 2.0f);
@@ -374,6 +377,12 @@ namespace CarretaJoy
         {
             foreach (var p in street) if (p.graph.IsValid()) p.graph.Destroy();
             foreach (var p in riders) if (p.graph.IsValid()) p.graph.Destroy();
+            foreach (var m in clothesM) if (m != null) Destroy(m);
+            foreach (var m in clothesF) if (m != null) Destroy(m);
+            foreach (var m in hairMats) if (m != null) Destroy(m);
+            if (eyeMat != null) Destroy(eyeMat);
+            if (browMat != null) Destroy(browMat);
+            clothesM.Clear(); clothesF.Clear(); hairMats.Clear();
         }
     }
 }

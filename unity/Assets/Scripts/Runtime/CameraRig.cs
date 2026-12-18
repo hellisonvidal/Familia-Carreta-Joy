@@ -22,7 +22,7 @@ namespace CarretaJoy
             pitch = Mathf.Clamp(pitch - delta.y, -5f, 70f);
         }
 
-        public void Zoom(float wheel) { if (wheel != 0) zoom = Mathf.Clamp(zoom * (wheel > 0 ? 0.9f : 1.1f), 0.5f, 2.5f); }
+        public void Zoom(float wheel) { if (wheel != 0) zoom = Mathf.Clamp(zoom * Mathf.Pow(0.9f, Mathf.Clamp(wheel, -3f, 3f)), 0.5f, 2.5f); }
 
         public void Tick(float dt)
         {

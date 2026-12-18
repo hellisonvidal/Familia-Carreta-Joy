@@ -27,6 +27,7 @@ namespace CarretaJoy
         readonly List<float> lens = new List<float>(), weights = new List<float>();
         readonly List<Car> cars = new List<Car>();
         Material mat;
+        Material[] carMats;
         readonly System.Random rnd = new System.Random(11);
         float spawnT;
         public System.Func<Vector3, float, bool> Blocked;   // tem alguém (menino) na frente?
@@ -35,6 +36,20 @@ namespace CarretaJoy
         {
             city = c; truck = t;
             mat = Resources.Load<Material>("Materials/Transito");
+            carMats = new Material[CarColors.Length];
+            for (int i = 0; i < CarColors.Length; i++)
+            {
+                if (mat != null)
+                {
+                    var cm = new Material(mat);
+                    cm.SetColor("_BaseColor", CarColors[i]);
+                    carMats[i] = cm;
+                }
+                else
+                {
+                    carMats[i] = Mats.Lit(CarColors[i]);
+                }
+            }
             for (int i = 0; i < Models.Length; i++)
             {
                 var p = Resources.Load<GameObject>("Traffic/" + Models[i].file);
@@ -82,11 +97,10 @@ namespace CarretaJoy
             {
                 if (tr.name.StartsWith("wheel")) { car.wheels.Add(tr); if (tr.name.Contains("front")) fl = tr; else if (tr.name.Contains("back")) bl = tr; }
             }
-            // Cor aleatória para cada carro (instancia material único)
-            Color carColor = CarColors[rnd.Next(CarColors.Length)];
-            var carMat = new Material(mat);
-            carMat.SetColor("_BaseColor", carColor);
-            foreach (var r in m.GetComponentsInChildren<Renderer>()) { r.sharedMaterial = carMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; }
+            // Cor aleatória para cada carro (usa material compartilhado pré-criado)
+            var carMat = (carMats != null && carMats.Length > 0) ? carMats[rnd.Next(carMats.Length)] : mat;
+            if (carMat != null)
+                foreach (var r in m.GetComponentsInChildren<Renderer>()) { r.sharedMaterial = carMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; }
             // vira o modelo para a frente ficar em +Z (das rodas de trás para as da frente)
             if (fl != null && bl != null)
             {
@@ -248,6 +262,15 @@ namespace CarretaJoy
         public void Dots(List<(Vector2 pos, Color c, float size)> list)
         {
             foreach (var c in cars) { var p = c.t.position; list.Add((new Vector2(p.x, p.z), new Color(0.85f, 0.85f, 0.9f), 1.1f)); }
+        }
+
+        void OnDestroy()
+        {
+            if (mat != null && carMats != null)
+            {
+                foreach (var cm in carMats) if (cm != null) Destroy(cm);
+            }
+            carMats = null;
         }
     }
 }

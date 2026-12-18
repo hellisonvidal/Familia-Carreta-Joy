@@ -10,9 +10,9 @@ namespace CarretaJoy
     [RequireComponent(typeof(AudioSource))]
     public class Music : MonoBehaviour
     {
-        public float bpm = 126f;
+        public volatile float bpm = 126f;
         public volatile float volume = 0.55f;
-        public bool on = true;
+        public volatile bool on = true;
         double sr = 48000;
         long n;
         uint seed = 12345;
@@ -43,9 +43,9 @@ namespace CarretaJoy
 
         void Awake()
         {
-            sr = AudioSettings.outputSampleRate;
+            sr = AudioSettings.outputSampleRate > 0 ? AudioSettings.outputSampleRate : 48000;
             src = GetComponent<AudioSource>();
-            src.spatialBlend = 0f; src.volume = 1f;
+            src.spatialBlend = 0f; src.volume = on ? volume : 0f;
             var list = Resources.Load<TextAsset>("Music/musicas");
             if (list != null)
                 foreach (var line in list.text.Split('\n'))
@@ -85,6 +85,8 @@ namespace CarretaJoy
                 System.Threading.Interlocked.Exchange(ref n, 0); // reset beat counter when switching tracks
                 return;
             }
+            // nenhum arquivo de música carregou: volta para o sintetizador
+            synth = true; src.clip = null; src.loop = true; src.Play();
         }
 
         void Update()
@@ -104,12 +106,15 @@ namespace CarretaJoy
         void OnAudioFilterRead(float[] data, int ch)
         {
             if (!synth) return;   // tocando arquivo: o som passa direto
+            float curBpm = bpm;
+            if (sr <= 0 || curBpm <= 0f) return;
             float vol = on ? volume : 0f;
-            double spb = sr * 60.0 / bpm, sps = spb / 4.0; // amostras por batida / por passo
+            double spb = sr * 60.0 / curBpm, sps = spb / 4.0; // amostras por batida / por passo
             for (int i = 0; i < data.Length; i += ch)
             {
                 double stepF = n / sps;
                 long step = (long)stepF;
+                if (step < 0) step = 0;
                 int s16 = (int)(step % 16), bar = (int)((step / 16) % 4), s64 = (int)(step % 64);
                 float ts = (float)((stepF - step) * sps / sr); // segundos desde o início do passo
                 float o = 0;

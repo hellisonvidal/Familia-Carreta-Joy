@@ -124,7 +124,7 @@ namespace CarretaJoy
             houseMats = new Material[tex.Length];
             for (int i = 0; i < tex.Length; i++)
             {
-                houseMats[i] = new Material(Resources.Load<Material>("Materials/Lit"));
+                houseMats[i] = new Material(Mats.Lit(Color.white, 0.2f));
                 var t2 = Resources.Load<Texture2D>("Houses/" + tex[i]);
                 if (t2) houseMats[i].SetTexture("_BaseMap", t2);
                 houseMats[i].SetColor("_BaseColor", Color.white); houseMats[i].SetFloat("_Smoothness", 0.2f);
@@ -152,7 +152,7 @@ namespace CarretaJoy
             if (L < 4.5f || Wd < 4f || L > 20f || Wd > 16f) return false;
             if (Mathf.Abs(area) / 2f < 0.72f * L * Wd) return false;   // só formatos quase retangulares
             Vector2 cen = dir * ((a0 + a1) / 2f) + per * ((c0 + c1) / 2f);
-            int h = Mathf.Abs((int)(cen.x * 7.31f) * 73856093 ^ (int)(cen.y * 3.17f) * 19349663);
+            int h = ((int)(cen.x * 7.31f) * 73856093 ^ (int)(cen.y * 3.17f) * 19349663) & 0x7FFFFFFF;
             var hm = houseModels[h % houseModels.Count];
             bool longX = hm.sx >= hm.sz;
             float mLong = longX ? hm.sx : hm.sz, mShort = longX ? hm.sz : hm.sx;
@@ -176,6 +176,7 @@ namespace CarretaJoy
         public void Build()
         {
             map = PgMap.Load();
+            if (map == null) { Debug.LogError("[PgCity] PgMap.Load() retornou null"); return; }
             MakeTextures();
             MakeMaterials();
             LoadHouses();
@@ -184,15 +185,18 @@ namespace CarretaJoy
 
             foreach (var p in map.Route) Ring.Add(new Vector3(p.x, map.Height(p.x, p.y) + 0.05f, p.y));
             // distância (ao longo do percurso) de cada parada de festa
-            float acc = 0; var cum = new float[Ring.Count];
-            for (int i = 1; i < Ring.Count; i++) { acc += Vector3.Distance(Ring[i - 1], Ring[i]); cum[i] = acc; }
-            foreach (var s in map.Stops)
+            if (Ring.Count > 0)
             {
-                int best = 0; float bd = float.MaxValue;
-                for (int i = 0; i < Ring.Count; i++) { float d = (new Vector2(Ring[i].x, Ring[i].z) - s.pos).sqrMagnitude; if (d < bd) { bd = d; best = i; } }
-                StopDistances.Add(cum[best]); StopDistancesByStop.Add(cum[best]);
+                float acc = 0; var cum = new float[Ring.Count];
+                for (int i = 1; i < Ring.Count; i++) { acc += Vector3.Distance(Ring[i - 1], Ring[i]); cum[i] = acc; }
+                foreach (var s in map.Stops)
+                {
+                    int best = 0; float bd = float.MaxValue;
+                    for (int i = 0; i < Ring.Count; i++) { float d = (new Vector2(Ring[i].x, Ring[i].z) - s.pos).sqrMagnitude; if (d < bd) { bd = d; best = i; } }
+                    StopDistances.Add(cum[best]); StopDistancesByStop.Add(cum[best]);
+                }
+                StopDistances.Sort();
             }
-            StopDistances.Sort();
 
             // praça da Catedral: ponto de partida e pista de dança
             var cat = map.Stops.Count > 0 ? map.Stops[0].pos : Vector2.zero;
@@ -823,7 +827,7 @@ namespace CarretaJoy
 
         void MakeMaterials()
         {
-            ground = new Material(Resources.Load<Material>("Materials/Lit"));
+            ground = new Material(Mats.Lit(Color.white, 0.05f));
             ground.SetTexture("_BaseMap", groundTex); ground.SetColor("_BaseColor", Color.white); ground.SetFloat("_Smoothness", 0.05f);
             asphalt = Mats.Lit(Color.white, 0.4f); asphalt = new Material(asphalt);
             if (asphaltTex) asphalt.SetTexture("_BaseMap", asphaltTex); else Debug.LogWarning("[PgCity] asphaltTex não encontrado");
@@ -842,12 +846,28 @@ namespace CarretaJoy
             leafMat = Mats.Lit(new Color(0.24f, 0.52f, 0.22f), 0.1f);
             araucariaMat = Mats.Lit(new Color(0.12f, 0.33f, 0.16f), 0.1f);
         }
+
+        void OnDestroy()
+        {
+            if (treeRound != null) Destroy(treeRound);
+            if (treeArauc != null) Destroy(treeArauc);
+            if (houseMats != null) foreach (var m in houseMats) if (m != null) Destroy(m);
+            if (ground != null) Destroy(ground);
+            if (asphalt != null) Destroy(asphalt);
+            if (dirt != null) Destroy(dirt);
+            if (sidewalk != null) Destroy(sidewalk);
+            if (roofTile != null) Destroy(roofTile);
+            if (roofTile2 != null) Destroy(roofTile2);
+            if (roofFlat != null) Destroy(roofFlat);
+            MultiMesh.ClearCache();
+        }
     }
 
     /// <summary>Junta triângulos por material e gera uma malha com submalhas (uma por material).</summary>
     public class MultiMesh
     {
         static readonly Dictionary<Mesh, (Vector3[], Vector3[], Vector2[], int[][])> cache = new Dictionary<Mesh, (Vector3[], Vector3[], Vector2[], int[][])>();
+        public static void ClearCache() => cache.Clear();
         public class Layer
         {
             public readonly List<Vector3> v = new List<Vector3>(), n = new List<Vector3>();

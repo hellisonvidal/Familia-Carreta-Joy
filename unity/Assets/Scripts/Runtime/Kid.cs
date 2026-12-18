@@ -634,10 +634,10 @@ namespace CarretaJoy
             if (u >= 1)
             {
                 bool award = Trick == "subir";
-                climbT = -1; Trick = null;
-                if (ledge) { ledge = false; cc.enabled = true; vel = Vector3.zero; transform.position = to; Grounded = true; airT = 0f; }
+                climbT = -1; Trick = null; rootAccum = Vector3.zero;
+                if (ledge) { ledge = false; transform.position = to; cc.enabled = true; vel = Vector3.zero; Grounded = true; airT = 0f; }
                 else if (climbingUp) { OnTruck = true; local = climbToLocal; localVy = 0; vel = Vector3.zero; Grounded = true; airT = 0f; if (award) Game.I?.AddScore(50, "SUBIU!"); }
-                else { OnTruck = false; cc.enabled = true; vel = Vector3.zero; Grounded = true; airT = 0f; transform.position = to; }
+                else { OnTruck = false; transform.position = to; cc.enabled = true; vel = Vector3.zero; Grounded = true; airT = 0f; }
             }
         }
     }

@@ -72,8 +72,10 @@ namespace CarretaJoy
         /// <summary>Altura do chão (m) num ponto do mapa.</summary>
         public float Height(float x, float z)
         {
+            if (heights == null || hx < 2 || hz < 2 || float.IsNaN(x) || float.IsNaN(z)) return 0f;
             float fi = Mathf.Clamp((x - hx0) / hcell, 0, hx - 1.001f), fj = Mathf.Clamp((z - hz0) / hcell, 0, hz - 1.001f);
-            int i = (int)fi, j = (int)fj; float a = fi - i, c = fj - j;
+            int i = Mathf.Clamp((int)fi, 0, hx - 2), j = Mathf.Clamp((int)fj, 0, hz - 2);
+            float a = fi - i, c = fj - j;
             float h00 = heights[j * hx + i], h10 = heights[j * hx + i + 1], h01 = heights[(j + 1) * hx + i], h11 = heights[(j + 1) * hx + i + 1];
             return ((h00 * (1 - a) + h10 * a) * (1 - c) + (h01 * (1 - a) + h11 * a) * c) * 0.1f;
         }

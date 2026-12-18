@@ -36,6 +36,7 @@ VIAddVersionKey "LegalCopyright" "Família Carreta Joy"
 !insertmacro MUI_LANGUAGE "PortugueseBR"
 
 Section "Jogo" SecMain
+  SetShellVarContext all
   SetOutPath "$INSTDIR"
   File /r "${SRC}\*.*"
   File "icon.ico"
@@ -55,9 +56,18 @@ Section "Jogo" SecMain
 SectionEnd
 
 Section "Uninstall"
+  SetShellVarContext all
   Delete "$DESKTOP\Carreta Joy 3D.lnk"
   RMDir /r "$SMPROGRAMS\Carreta Joy 3D"
-  RMDir /r "$INSTDIR"
+  Delete "$INSTDIR\CarretaJoy3D.exe"
+  Delete "$INSTDIR\UnityPlayer.dll"
+  Delete "$INSTDIR\UnityCrashHandler64.exe"
+  Delete "$INSTDIR\WinPixEventRuntime.dll"
+  Delete "$INSTDIR\icon.ico"
+  Delete "$INSTDIR\Desinstalar.exe"
+  RMDir /r "$INSTDIR\CarretaJoy3D_Data"
+  RMDir /r "$INSTDIR\MonoBleedingEdge"
+  RMDir "$INSTDIR"
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\CarretaJoy3D"
   DeleteRegKey HKLM "Software\CarretaJoy3D"
 SectionEnd

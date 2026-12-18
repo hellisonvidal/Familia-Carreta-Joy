@@ -26,15 +26,15 @@ namespace CarretaJoy
 
         public static void Load()
         {
-            Music = PlayerPrefs.GetFloat("music", Music);
-            Quality = PlayerPrefs.GetInt("quality", Application.isMobilePlatform ? 1 : 2);
-            Fps = PlayerPrefs.GetInt("fps", 60);
+            Music = Mathf.Clamp01(PlayerPrefs.GetFloat("music", 0.7f));
+            Quality = Mathf.Clamp(PlayerPrefs.GetInt("quality", Application.isMobilePlatform ? 1 : 2), 0, QualityNames.Length - 1);
+            Fps = PlayerPrefs.GetInt("fps", 60) == 30 ? 30 : 60;
             CamMode = Mathf.Clamp(PlayerPrefs.GetInt("cam2", 0), 0, 4);
             CrewMode = Mathf.Clamp(PlayerPrefs.GetInt("crew", 0), 0, 2);
-            Sensitivity = PlayerPrefs.GetFloat("sens", 1f);
-            StartStop = PlayerPrefs.GetInt("startStop", 0);
-            StartChar = PlayerPrefs.GetInt("startChar", 0);
-            Truck = PlayerPrefs.GetInt("truck", 0);
+            Sensitivity = Mathf.Clamp(PlayerPrefs.GetFloat("sens", 1f), 0.4f, 2f);
+            StartStop = Mathf.Max(0, PlayerPrefs.GetInt("startStop", 0));
+            StartChar = Mathf.Max(0, PlayerPrefs.GetInt("startChar", 0));
+            Truck = Mathf.Max(0, PlayerPrefs.GetInt("truck", 0));
             TruckSpeed = Mathf.Clamp(PlayerPrefs.GetInt("truckSpeed", 0), 0, 2);
             SafeDrive = PlayerPrefs.GetInt("safeDrive", 1) == 1;
         }

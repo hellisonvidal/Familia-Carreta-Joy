@@ -43,7 +43,7 @@ namespace CarretaJoy
                 Connected = false;
                 foreach (var n in Input.GetJoystickNames()) if (!string.IsNullOrEmpty(n)) Connected = true;
             }
-            if (!Connected) { Left = Right = DPad = Vector2.zero; LT = RT = 0; DUp = DDown = DLeft = DRight = false; return; }
+            if (!Connected) { Left = Right = DPad = prevD = Vector2.zero; LT = RT = 0; DUp = DDown = DLeft = DRight = false; return; }
             Left = Dead(new Vector2(Ax(1), -Ax(2)));
             if (Android)
             {
