@@ -498,15 +498,15 @@ namespace CarretaJoy
         }
 
         // ---------------- combos ----------------
-        static readonly string[] TrickBtns = { "mortal", "flip", "pirueta", "rolar", "deslizar", "ninja" };
+        static readonly string[] TrickBtns = { "mortal", "flip", "pirueta", "rolar", "deslizar", "ninja", "estrela" };
         /// <summary>Dois botões seguidos (menos de 1 s entre eles) viram uma acrobacia especial.</summary>
         public static readonly (string a, string b, string move)[] Combos = {
-            ("mortal", "flip", "estrela"), ("flip", "mortal", "reversao"), ("pirueta", "pirueta", "giro"),
+            ("estrela", "mortal", "estrela_mortal"), ("mortal", "flip", "estrela"), ("flip", "mortal", "reversao"), ("pirueta", "pirueta", "giro"),
             ("rolar", "mortal", "mortal_lateral"), ("ninja", "flip", "chute"), ("deslizar", "pirueta", "break"), ("rolar", "deslizar", "moonwalk") };
         /// <summary>Dançando, os botões de manobra trocam o estilo (ou puxam um passo especial).</summary>
         public static readonly (string btn, int style, string move)[] DanceCombos = {
             ("ninja", 1, null), ("mortal", 2, null), ("flip", 3, null), ("pirueta", 4, null), ("rolar", -1, "break"), ("deslizar", -1, "moonwalk") };
-        public static readonly string[] BtnNames = { "mortal", "MORTAL", "flip", "FLIP", "pirueta", "PIRUETA", "rolar", "ROLAR", "deslizar", "DESLIZAR", "ninja", "NINJA" };
+        public static readonly string[] BtnNames = { "mortal", "MORTAL", "flip", "FLIP", "pirueta", "PIRUETA", "rolar", "ROLAR", "deslizar", "DESLIZAR", "ninja", "NINJA", "estrela", "ESTRELINHA" };
         public static string BtnName(string id) { for (int i = 0; i < BtnNames.Length; i += 2) if (BtnNames[i] == id) return BtnNames[i + 1]; return id.ToUpper(); }
 
         string lastBtn; float lastBtnT = -10f;
@@ -720,7 +720,7 @@ namespace CarretaJoy
         {
             foreach (var id in new[] { "pular", "correr", "andar", "manobras", "dancar", "subir" }) ui.B[id].visible = foot;
             // manobras: abertas pelo botão MANOBRAS (o controle de videogame alcança sempre)
-            foreach (var id in new[] { "mortal", "flip", "pirueta", "rolar", "deslizar", "ninja" }) ui.B[id].visible = foot && (tricksOpen || Pad.Connected || !Application.isMobilePlatform);
+            foreach (var id in new[] { "mortal", "flip", "pirueta", "rolar", "deslizar", "ninja", "estrela" }) ui.B[id].visible = foot && (tricksOpen || Pad.Connected || !Application.isMobilePlatform);
             ui.B["buzina"].visible = !foot;
             ui.B["seguro"].visible = !foot;
         }

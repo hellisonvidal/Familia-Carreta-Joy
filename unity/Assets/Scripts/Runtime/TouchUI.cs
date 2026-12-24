@@ -62,6 +62,7 @@ namespace CarretaJoy
             Add("rolar", "ROLAR", true, new Color(0.2f, 0.75f, 0.55f));
             Add("deslizar", "DESLIZAR", true, new Color(0.95f, 0.55f, 0.15f));
             Add("ninja", "NINJA", true, new Color(0.35f, 0.35f, 0.4f));
+            Add("estrela", "ESTRELINHA", true, new Color(0.95f, 0.72f, 0.15f));
             Add("dirigir", "DIRIGIR", false, new Color(0.95f, 0.45f, 0.1f));
             Add("buzina", "BUZINA", true, new Color(0.95f, 0.8f, 0.1f));
             Add("seguro", "SEGURO", true, new Color(0.2f, 0.7f, 0.35f));
@@ -101,6 +102,7 @@ namespace CarretaJoy
             B["rolar"].r = A(93, 30, 14);
             B["deslizar"].r = A(92, 47, 14);
             B["ninja"].r = A(87, 64, 14);
+            B["estrela"].r = A(68, 74, 14);
             B["buzina"].r = A(30, 30, 22);
             B["seguro"].r = A(52, 22, 17);
             float bw = 20 * u, bh = 9 * u;
@@ -203,7 +205,7 @@ namespace CarretaJoy
                 string runId = B["correr"].toggled ? "andar" : "correr";
                 if (Input.GetKeyDown(KeyCode.LeftShift) && B[runId].visible) B[runId].pressed = true;
                 K(KeyCode.F, "subir"); K(KeyCode.G, "dancar"); K(KeyCode.V, "dirigir");
-                K(KeyCode.H, "buzina"); K(KeyCode.Z, "rolar"); K(KeyCode.X, "deslizar"); K(KeyCode.T, "ninja"); K(KeyCode.C, "camera"); K(KeyCode.Tab, "trocar"); K(KeyCode.N, "dia"); K(KeyCode.Escape, "pausa"); K(KeyCode.B, "seguro");
+                K(KeyCode.H, "buzina"); K(KeyCode.Z, "rolar"); K(KeyCode.X, "deslizar"); K(KeyCode.T, "ninja"); K(KeyCode.Y, "estrela"); K(KeyCode.C, "camera"); K(KeyCode.Tab, "trocar"); K(KeyCode.N, "dia"); K(KeyCode.Escape, "pausa"); K(KeyCode.B, "seguro");
                 B["buzina"].held = Input.GetKey(KeyCode.H) || (B["buzina"].held && Input.GetMouseButton(0));
                 if (Input.GetKeyDown(KeyCode.M)) BigMap = !BigMap;
                 var mp = new Vector2(Input.mousePosition.x, H - Input.mousePosition.y);

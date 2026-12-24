@@ -51,11 +51,11 @@ namespace CarretaJoy
                 return m;
             }
             foreach (var tex in Resources.LoadAll<Texture2D>("People/Roupas"))
-                (tex.name.Contains("_F_") ? clothesF : clothesM).Add(Tex(tex, Color.white, 0.2f));
+                (tex.name.Contains("_F_") ? clothesF : clothesM).Add(Tex(tex, Color.white, 0.12f));
             var h1 = Resources.Load<Texture2D>("People/Cabelo_1"); var h2 = Resources.Load<Texture2D>("People/Cabelo_2");
-            foreach (var hc in HairCols) { hairMats.Add(Tex(h1, hc * 1.6f, 0.35f)); hairMats.Add(Tex(h2, hc * 1.6f, 0.35f)); }
-            eyeMat = Tex(Resources.Load<Texture2D>("People/Olho"), Color.white, 0.8f);
-            browMat = Tex(h1, new Color(0.15f, 0.1f, 0.07f), 0.2f);
+            foreach (var hc in HairCols) { hairMats.Add(Tex(h1, hc * 1.15f, 0.22f)); hairMats.Add(Tex(h2, hc * 1.15f, 0.22f)); }
+            eyeMat = Tex(Resources.Load<Texture2D>("People/Olho"), Color.white, 0.65f);
+            browMat = Tex(h1, new Color(0.18f, 0.12f, 0.08f), 0.15f);
             walk = KidClips.Load("Animations/Livres/Passeio_Loop") ?? KidClips.Load("Animations/Walk");
             idle = KidClips.Load("Animations/Idle");
             talk = KidClips.Load("Animations/Livres/Conversa_Loop") ?? idle;
@@ -106,15 +106,16 @@ namespace CarretaJoy
             var clothes = female ? clothesF : clothesM;
             var body = clothes.Count > 0 ? clothes[rnd.Next(clothes.Count)] : null;
             var hair = hairMats.Count > 0 ? hairMats[rnd.Next(hairMats.Count)] : null;
-            // Variação de cor na roupa para mais diversidade (mesma textura, tons diferentes)
-            Color clothTint = Color.HSVToRGB((float)rnd.NextDouble(), 0.15f + (float)rnd.NextDouble() * 0.2f, 0.85f + (float)rnd.NextDouble() * 0.15f);
+            // Tom sutil e natural (sem tingir pele/rosto de cores artificiais)
+            float shade = Random(0.94f, 1.02f);
+            Color bodyTint = new Color(shade, shade * Random(0.98f, 1.0f), shade * Random(0.96f, 1.0f), 1f);
             // altura pela caixa das partes no mundo (o modelo vem girado do Blender)
             Bounds bb = new Bounds(root.transform.position, Vector3.zero); bool any = false;
             foreach (var smr in m.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
                 if (smr.sharedMesh == null) continue;
                 smr.updateWhenOffscreen = false;
-                smr.quality = SkinQuality.Bone2;
+                smr.quality = SkinQuality.Bone4;
                 smr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 string pn = smr.gameObject.name;
                 var mat = pn.StartsWith("Corpo") ? body : pn.StartsWith("Cabelo") ? hair : pn.StartsWith("Olhos") ? eyeMat : pn.StartsWith("Sobr") ? browMat : body;
@@ -124,7 +125,7 @@ namespace CarretaJoy
                     if (pn.StartsWith("Corpo"))
                     {
                         var mpb = new MaterialPropertyBlock();
-                        mpb.SetColor("_BaseColor", clothTint);
+                        mpb.SetColor("_BaseColor", bodyTint);
                         smr.SetPropertyBlock(mpb);
                     }
                 }
@@ -210,12 +211,37 @@ namespace CarretaJoy
         }
 
         // ---------------- rua ----------------
+        static float PointSegDistSq(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float l2 = ab.sqrMagnitude;
+            if (l2 < 1e-6f) return (p - a).sqrMagnitude;
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / l2);
+            return (p - (a + ab * t)).sqrMagnitude;
+        }
+
+        /// <summary>Verifica se o ponto está sobre o asfalto de qualquer rua próxima (evita pedestres no meio da rua ou cruzamentos).</summary>
+        bool IsOnAsphalt(Vector2 pt, List<PgMap.Road> roads = null)
+        {
+            var list = roads ?? city.RoadsNear(new Vector3(pt.x, 0f, pt.y), 25f);
+            for (int rIdx = 0; rIdx < list.Count; rIdx++)
+            {
+                var rd = list[rIdx];
+                if (rd.pts == null || rd.pts.Length < 2) continue;
+                float margin = rd.width * 0.5f + 0.55f;
+                float m2 = margin * margin;
+                for (int i = 0; i < rd.pts.Length - 1; i++)
+                    if (PointSegDistSq(pt, rd.pts[i], rd.pts[i + 1]) < m2) return true;
+            }
+            return false;
+        }
+
         bool SpawnOnStreet(Vector3 focus)
         {
             // escolhe uma rua carregada, perto mas fora do foco
             var roads = city.RoadsNear(focus, 140f);
             if (roads.Count == 0) return false;
-            for (int tries = 0; tries < 8; tries++)
+            for (int tries = 0; tries < 12; tries++)
             {
                 var r = roads[rnd.Next(roads.Count)];
                 if (r.pts.Length < 2 || r.unpaved || !r.sidewalk) continue; // só ruas COM calçada
@@ -225,24 +251,28 @@ namespace CarretaJoy
                 Vector2 pos = Vector2.Lerp(a, b, u);
                 float d = Vector2.Distance(pos, new Vector2(focus.x, focus.z));
                 if (d < 25f || d > 140f) continue;
-                // calçada: no meio da faixa de calçada desenhada (de width/2 até width/2 + 2.2 m)
+                // calçada: faixa externa da calçada (de width/2 até width/2 + 2.2 m), longe do asfalto
                 var dir = (b - a).normalized; var nrm = new Vector2(-dir.y, dir.x);
                 float side = rnd.Next(2) == 0 ? 1 : -1;
-                float sidewalkOffset = r.width / 2f + 1.2f;
-                var off = nrm * side * sidewalkOffset;
+                float sidewalkOffset = r.width / 2f + 1.45f;
+                Vector2 spawnPt = pos + nrm * side * sidewalkOffset;
+                if (IsOnAsphalt(spawnPt, roads)) continue;
                 var p = Spawn(Random(1.55f, 1.85f));
                 if (p == null) return false;
                 p.path = new Vector2[r.pts.Length];
                 for (int i = 0; i < r.pts.Length; i++)
                 {
-                    Vector2 dd = i < r.pts.Length - 1 ? (r.pts[i + 1] - r.pts[i]).normalized : (r.pts[i] - r.pts[i - 1]).normalized;
+                    Vector2 d0 = i > 0 ? (r.pts[i] - r.pts[i - 1]).normalized : (r.pts[i + 1] - r.pts[i]).normalized;
+                    Vector2 d1 = i < r.pts.Length - 1 ? (r.pts[i + 1] - r.pts[i]).normalized : d0;
+                    Vector2 dd = d0 + d1;
+                    dd = dd.sqrMagnitude > 1e-4f ? dd.normalized : d1;
                     p.path[i] = r.pts[i] + new Vector2(-dd.y, dd.x) * side * sidewalkOffset;
                 }
                 p.seg = seg; p.u = u; p.dir = rnd.Next(2) == 0 ? 1 : -1;
                 p.speed = Random(1.0f, 1.45f);
                 p.mode = rnd.NextDouble() < 0.72 ? 0 : 1;
                 p.think = Random(4, 14);
-                p.go.transform.position = Ground(pos + off);
+                p.go.transform.position = Ground(Vector2.Lerp(p.path[seg], p.path[seg + 1], u));
                 p.yaw = Mathf.Atan2(dir.x * p.dir, dir.y * p.dir) * Mathf.Rad2Deg;
                 if (p.mode == 1) p.yaw += Random(-120, 120);
                 p.go.transform.rotation = Quaternion.Euler(0, p.yaw, 0);
@@ -334,7 +364,8 @@ namespace CarretaJoy
             }
             if (p.mode == 0)
             {
-                // anda pela calçada; no fim da rua dá meia-volta
+                // anda pela calçada; no fim da rua ou cruzamento dá meia-volta (nunca entra no asfalto)
+                int prevSeg = p.seg; float prevU = p.u;
                 var a = p.path[p.seg]; var b = p.path[p.seg + 1];
                 float L = Mathf.Max(0.01f, Vector2.Distance(a, b));
                 p.u += p.dir * p.speed * dt / L;
@@ -342,10 +373,17 @@ namespace CarretaJoy
                 else if (p.u < 0) { if (p.seg > 0) { p.seg--; p.u = 1; } else { p.u = 0; p.dir = 1; } }
                 a = p.path[p.seg]; b = p.path[p.seg + 1];
                 var pos = Vector2.Lerp(a, b, p.u);
-                tr.position = Ground(pos);
-                var d = (b - a) * p.dir;
-                if (d.sqrMagnitude > 0.0001f)
-                    tr.rotation = Quaternion.Slerp(tr.rotation, Quaternion.LookRotation(new Vector3(d.x, 0, d.y)), 1 - Mathf.Exp(-dt * 6f));
+                if (IsOnAsphalt(pos))
+                {
+                    p.seg = prevSeg; p.u = prevU; p.dir = -p.dir;
+                }
+                else
+                {
+                    tr.position = Ground(pos);
+                    var d = (b - a) * p.dir;
+                    if (d.sqrMagnitude > 0.0001f)
+                        tr.rotation = Quaternion.Slerp(tr.rotation, Quaternion.LookRotation(new Vector3(d.x, 0, d.y)), 1 - Mathf.Exp(-dt * 6f));
+                }
                 p.think -= dt;
                 if (p.think < 0) { p.think = Random(4, 12); p.mode = 1; Play(p, rnd.NextDouble() < 0.5 ? talk : idle); }
             }

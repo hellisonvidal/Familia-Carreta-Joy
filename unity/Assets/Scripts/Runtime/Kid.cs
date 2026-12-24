@@ -302,6 +302,12 @@ namespace CarretaJoy
                                      new Step { clip = clips.ninjaLoop, physics = true, untilLand = true, jumpV = 8.5f, push = Mathf.Max(sp, 2.5f) },
                                      new Step { clip = clips.ninjaOut, len = clips.ninjaOut ? clips.ninjaOut.length * 0.6f : 0.4f, physics = true });
                     pts = 200; break;
+                case "estrela_mortal":
+                    if (clips.estrela == null || clips.mortal == null || !Grounded) return;
+                    BeginSteps(name,
+                        new Step { clip = clips.estrela, speed = 1.2f },
+                        new Step { clip = clips.mortal, speed = 1.15f });
+                    pts = 320; break;
                 case "estrela": case "mortal_lateral": case "reversao": case "chute": case "giro": case "break": case "moonwalk":
                 {
                     // acrobacias dos combos (capturas da CMU)
@@ -334,6 +340,8 @@ namespace CarretaJoy
         {
             switch (n)
             {
+                case "estrela": return "ESTRELINHA";
+                case "estrela_mortal": return "ESTRELINHA + MORTAL";
                 case "mortal_lateral": return "MORTAL LATERAL";
                 case "reversao": return "REVERSÃO";
                 case "chute": return "CHUTE VOADOR";
