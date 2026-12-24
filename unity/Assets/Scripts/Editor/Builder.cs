@@ -18,8 +18,8 @@ namespace CarretaJoy.EditorTools
     /// </summary>
     public static class Builder
     {
-        public const string VERSION = "0.10.48";
-        public const int VERSION_CODE = 62;
+        public const string VERSION = "0.10.49";
+        public const int VERSION_CODE = 63;
         const string SCENE = "Assets/Scenes/Main.unity";
         const int PAD_AXIS_COUNT = 14; // número de eixos PadAxis1..N no Input Manager
 

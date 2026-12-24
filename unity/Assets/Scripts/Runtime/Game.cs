@@ -201,10 +201,11 @@ namespace CarretaJoy
             copyDelay.Clear(); copyTrick = null; olaDelay.Clear();
             crewAI.Clear();
             pending = null; lastBtn = null; chain = 0; wasTrick = false;
-            if (group) { group = false; rig.distance = savedDist; }
+            if (group) { group = false; rig.distance = savedDist; SetGroupLabels(false); }
             playing = true;
             menu.page = MenuUI.Page.None;
-            ui.ShowToast("Ponta Grossa: " + StopName(Settings.StartStop) + "!");
+            if (Settings.StartDriving) ToggleDrive(true);
+            else ui.ShowToast("Ponta Grossa: " + StopName(Settings.StartStop) + "!");
         }
 
         public void Resume() { }
@@ -214,7 +215,7 @@ namespace CarretaJoy
         public bool IsNight => night;
         public void ToggleNight() { SetNight(!night); }
         public void NextCamera() { Settings.CamMode = (Settings.CamMode + 1) % Settings.CamNames.Length; rig.mode = Settings.CamMode; Settings.Save(); ui.ShowToast("Câmera: " + Settings.CamNames[Settings.CamMode]); }
-        public void GoMenu() { if (Driving) ToggleDrive(false); if (group) { group = false; rig.distance = savedDist; } playing = false; menu.Open(MenuUI.Page.Main); }
+        public void GoMenu() { if (Driving) ToggleDrive(false); if (group) { group = false; rig.distance = savedDist; SetGroupLabels(false); } playing = false; menu.Open(MenuUI.Page.Main); }
         public void PreviewStart() { if (!playing) PlaceAtStart(); }
         public void SelectPlayer(int i) { if (Driving) ToggleDrive(false); SetPlayer(i); if (player != null) ui.ShowToast("Agora: " + player.Name); }
         public void TruckAuto() { if (Driving) ToggleDrive(false); else truck.ReturnToRoute(); ui.ShowToast("Carreta no piloto automático"); }
@@ -529,7 +530,7 @@ namespace CarretaJoy
                 }
             }
             string move = b; bool combo = false;
-            if (lastBtn != null && now - lastBtnT < 1.0f)
+            if (lastBtn != null && (player.Trick != null || now - lastBtnT < 2.2f || now - lastTrickEnd < 1.2f))
                 foreach (var c in Combos) if (c.a == lastBtn && c.b == b) { move = c.move; combo = true; break; }
             lastBtn = combo ? null : b; lastBtnT = now;
             StartMove(move, combo);
@@ -617,8 +618,25 @@ namespace CarretaJoy
             }
             foreach (var k in crew) k.SetDanceStyle(groupStyle);
             savedDist = rig.distance; rig.distance = Mathf.Max(rig.distance, 11f);
+            tricksOpen = true;
+            if (ui.B.TryGetValue("manobras", out var mb)) mb.toggled = true;
+            SetGroupLabels(true);
             people.Cheer(true);
             ui.ShowToast("FESTA DA TURMA! Todos juntos!");
+        }
+
+        void SetGroupLabels(bool dance)
+        {
+            void L(string id, string on, string off) { if (ui.B.TryGetValue(id, out var b)) b.label = dance ? on : off; }
+            L("dancar", "PRÓX. PASSO", "DANÇAR");
+            L("estrela", "GANGNAM", "ESTRELINHA");
+            L("ninja", "BALANÇO", "NINJA");
+            L("mortal", "CHARLESTON", "MORTAL");
+            L("flip", "RUSSA", "FLIP");
+            L("pirueta", "SALSA", "PIRUETA");
+            L("pular", "OLA!", "PULAR");
+            L("rolar", "GIRO", "ROLAR");
+            L("deslizar", "MOONWALK", "DESLIZAR");
         }
 
         void GroupStyle(int st)
@@ -633,9 +651,10 @@ namespace CarretaJoy
         {
             SetVisible(true);
             ui.B["subir"].visible = false; ui.B["dirigir"].visible = false;
-            ui.Info = "Festa da turma! Os botões mudam o passo de todos";
+            ui.Info = "Festa da turma! Os botões mudam a coreografia de todos";
             // passos de dança enfileirados: os botões mudam o passo da turma inteira ao mesmo tempo
             if (ui.Pressed("dancar")) GroupStyle((groupStyle + 1) % Kid.DanceNames.Length);
+            if (ui.Pressed("estrela")) GroupStyle(0);
             if (ui.Pressed("ninja")) GroupStyle(1);
             if (ui.Pressed("mortal")) GroupStyle(2);
             if (ui.Pressed("flip")) GroupStyle(3);
@@ -681,6 +700,7 @@ namespace CarretaJoy
         {
             group = false; festa = 0;
             rig.distance = savedDist;
+            SetGroupLabels(false);
             foreach (var k in crew) k.StopDance();
             AddScore(500, "FESTA COMPLETA!");
             people.Cheer(true);

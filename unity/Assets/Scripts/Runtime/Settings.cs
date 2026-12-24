@@ -17,6 +17,7 @@ namespace CarretaJoy
         public static int Truck = 0;          // variação da carreta (Truck.Variants)
         public static int TruckSpeed = 0;
         public static bool SafeDrive = true;  // modo seguro ao dirigir a carreta (limita velocidade ~15 km/h)
+        public static bool StartDriving;      // false = controlar personagens, true = controlar a carreta
         public static readonly string[] TruckSpeedNames = { "Devagar", "Normal", "Rápida" };
         public static float TruckSpeedValue => TruckSpeed == 0 ? 3.2f : TruckSpeed == 1 ? 5.5f : 9f;
 
@@ -37,6 +38,7 @@ namespace CarretaJoy
             Truck = Mathf.Max(0, PlayerPrefs.GetInt("truck", 0));
             TruckSpeed = Mathf.Clamp(PlayerPrefs.GetInt("truckSpeed", 0), 0, 2);
             SafeDrive = PlayerPrefs.GetInt("safeDrive", 1) == 1;
+            StartDriving = PlayerPrefs.GetInt("startDrive", 0) == 1;
         }
 
         public static void Save()
@@ -45,6 +47,7 @@ namespace CarretaJoy
             PlayerPrefs.SetInt("cam2", CamMode); PlayerPrefs.SetInt("crew", CrewMode); PlayerPrefs.SetFloat("sens", Sensitivity);
             PlayerPrefs.SetInt("startStop", StartStop); PlayerPrefs.SetInt("startChar", StartChar);
             PlayerPrefs.SetInt("truck", Truck); PlayerPrefs.SetInt("truckSpeed", TruckSpeed); PlayerPrefs.SetInt("safeDrive", SafeDrive ? 1 : 0);
+            PlayerPrefs.SetInt("startDrive", StartDriving ? 1 : 0);
             PlayerPrefs.Save();
         }
     }

@@ -6,7 +6,7 @@ namespace CarretaJoy
     /// Visual moderno: fundo em degradê suave, painéis de vidro, botões em pílula e cartões arredondados.</summary>
     public class MenuUI : MonoBehaviour
     {
-        public enum Page { None, Main, Chars, Start, Settings, Pause, Picker, Trucks, Combos, Controls }
+        public enum Page { None, Main, Setup, Chars, Start, Settings, Pause, Picker, Trucks, Combos, Controls }
         public Page page = Page.Main;
         Page back = Page.Main;
         public Game game;
@@ -51,7 +51,7 @@ namespace CarretaJoy
         {
             openedFrame = Time.frameCount;
             unlockTime = Time.unscaledTime + 0.35f;
-            if (p == Page.Settings || p == Page.Chars || p == Page.Start || p == Page.Trucks || p == Page.Combos || p == Page.Controls) back = page;
+            if (p == Page.Setup || p == Page.Settings || p == Page.Chars || p == Page.Start || p == Page.Trucks || p == Page.Combos || p == Page.Controls) back = page;
             page = p;
         }
 
@@ -104,6 +104,7 @@ namespace CarretaJoy
             switch (page)
             {
                 case Page.Main: Main(W, H); break;
+                case Page.Setup: Setup(W, H); break;
                 case Page.Chars: case Page.Picker: Chars(W, H); break;
                 case Page.Start: StartPage(W, H); break;
                 case Page.Settings: SettingsPage(W, H); break;
@@ -346,6 +347,7 @@ namespace CarretaJoy
             return GUI.Button(r, GUIContent.none, GUIStyle.none) && CanClick;
         }
 
+        // ---------------- tela 1: modos de jogo e configurações ----------------
         void Main(float W, float H)
         {
             float leftW = Mathf.Min(70 * u, W * 0.44f);
@@ -358,27 +360,30 @@ namespace CarretaJoy
             Logo(x, 8f * u, bw, 11.5f);
             Round(new Rect(x + 0.3f * u, 23.5f * u, 12 * u, 0.9f * u), Accent, 0.45f * u);
 
-            // JOGAR
+            // modos de jogo (levam para a tela 2: configurar partida)
             float y = 27f * u;
-            if (Btn(new Rect(x, y, bw, 12.5f * u), "JOGAR", Kind.Primary, 6f)) game.StartGame();
-            y += 12.5f * u + 3f * u;
-
-            // escolhas
-            float rh = 9.8f * u, rg = 1.8f * u;
-            if (Selector(new Rect(x, y, bw, rh), "Personagem", game.CharName(Settings.StartChar))) Open(Page.Chars); y += rh + rg;
-            if (Selector(new Rect(x, y, bw, rh), "Carreta", game.TruckName(Settings.Truck))) Open(Page.Trucks); y += rh + rg;
-            if (Selector(new Rect(x, y, bw, rh), "Partida", game.StopName(Settings.StartStop))) Open(Page.Start); y += rh + 2.6f * u;
-
-            // atalhos
-            string[] names = { "Combos", "Controles", "Ajustes", "Sair" };
-            float sw4 = (bw - 3 * 1.2f * u) / 4f;
-            for (int i = 0; i < 4; i++)
+            Txt(new Rect(x, y, bw, 3.6f * u), "MODOS DE JOGO", 2.4f, TextAnchor.MiddleLeft, Soft);
+            y += 4.2f * u;
+            if (Btn(new Rect(x, y, bw, 12f * u), "MODO LIVRE (PERSONAGENS)", Kind.Primary, 4.2f))
             {
-                if (Btn(new Rect(x + i * (sw4 + 1.2f * u), y, sw4, 7.4f * u), names[i], Kind.Ghost, 2.8f))
-                {
-                    if (i == 0) Open(Page.Combos); else if (i == 1) Open(Page.Controls); else if (i == 2) Open(Page.Settings); else Application.Quit();
-                }
+                Settings.StartDriving = false; Settings.Save(); Open(Page.Setup);
             }
+            y += 12f * u + 2.4f * u;
+            if (Btn(new Rect(x, y, bw, 10.5f * u), "MODO MOTORISTA (CARRETA)", Kind.Secondary, 3.8f))
+            {
+                Settings.StartDriving = true; Settings.Save(); Open(Page.Setup);
+            }
+            y += 10.5f * u + 4.0f * u;
+
+            // configurações e extras
+            Txt(new Rect(x, y, bw, 3.6f * u), "CONFIGURAÇÕES", 2.4f, TextAnchor.MiddleLeft, Soft);
+            y += 4.2f * u;
+            float halfW = (bw - 1.8f * u) / 2f, bh = 8.4f * u;
+            if (Btn(new Rect(x, y, halfW, bh), "Ajustes", Kind.Ghost, 3.2f)) Open(Page.Settings);
+            if (Btn(new Rect(x + halfW + 1.8f * u, y, halfW, bh), "Combos", Kind.Ghost, 3.2f)) Open(Page.Combos);
+            y += bh + 1.8f * u;
+            if (Btn(new Rect(x, y, halfW, bh), "Controles", Kind.Ghost, 3.2f)) Open(Page.Controls);
+            if (Btn(new Rect(x + halfW + 1.8f * u, y, halfW, bh), "Sair", Kind.Ghost, 3.2f)) Application.Quit();
 
             // vitrine à direita: carreta, partida e personagem
             float sx = x + leftW + 3 * u, sw = W - sx - 3 * u;
@@ -405,7 +410,53 @@ namespace CarretaJoy
             // rodapé
             Txt(new Rect(W * 0.35f, H - 10.5f * u, W * 0.65f - 3 * u, 4.5f * u), "versão " + Application.version, 2.6f, TextAnchor.MiddleRight, Soft, false);
             Txt(new Rect(W * 0.25f, H - 6f * u, W * 0.75f - 3 * u, 4.5f * u),
-                (Pad.Connected ? "Controle: A jogar · Y personagem · X partida · LB carreta   |   " : "") + "Mapa: © OpenStreetMap", 2.6f, TextAnchor.MiddleRight, Soft, false);
+                (Pad.Connected ? "Controle: A configurar · Y personagem · X partida · LB carreta   |   " : "") + "Mapa: © OpenStreetMap", 2.6f, TextAnchor.MiddleRight, Soft, false);
+        }
+
+        // ---------------- tela 2: configurações de jogo (partida) ----------------
+        void Setup(float W, float H)
+        {
+            if (Header(W, "Configurar partida", "Escolha personagem, carreta e como jogar")) { page = Page.Main; return; }
+            float pad = 3 * u, top = 16.5f * u;
+            bool wide = W > H * 1.15f;
+            float colW = wide ? (W - pad * 3) * 0.5f : W - pad * 2;
+            float xL = pad, y = top;
+            float rh = 9.2f * u, rg = 1.8f * u;
+
+            // controlar personagens ou carreta
+            Txt(new Rect(xL, y, colW, 3.5f * u), "CONTROLAR AO INICIAR", 2.3f, TextAnchor.MiddleLeft, Accent);
+            y += 4f * u;
+            float hw = (colW - 1.6f * u) / 2f;
+            if (Btn(new Rect(xL, y, hw, 7.6f * u), "Personagens", !Settings.StartDriving ? Kind.Primary : Kind.Ghost, 3.1f)) { Settings.StartDriving = false; Settings.Save(); }
+            if (Btn(new Rect(xL + hw + 1.6f * u, y, hw, 7.6f * u), "Carreta", Settings.StartDriving ? Kind.Primary : Kind.Ghost, 3.1f)) { Settings.StartDriving = true; Settings.Save(); }
+            y += 7.6f * u + 2.4f * u;
+
+            // escolhas principais
+            if (Selector(new Rect(xL, y, colW, rh), "Personagem", game.CharName(Settings.StartChar))) Open(Page.Chars); y += rh + rg;
+            if (Selector(new Rect(xL, y, colW, rh), "Carreta", game.TruckName(Settings.Truck))) Open(Page.Trucks); y += rh + rg;
+            if (Selector(new Rect(xL, y, colW, rh), "Ponto de partida", game.StopName(Settings.StartStop))) Open(Page.Start); y += rh + 2.4f * u;
+
+            float xR = wide ? pad * 2 + colW : pad;
+            float yR = wide ? top : y;
+
+            // turma e ritmo da carreta
+            Txt(new Rect(xR, yR, colW, 3.5f * u), "COMPORTAMENTO DA TURMA", 2.3f, TextAnchor.MiddleLeft, Accent);
+            yR += 4f * u;
+            float cw3 = (colW - 2 * 1.2f * u) / 3f;
+            for (int i = 0; i < Settings.CrewNames.Length; i++)
+                if (Btn(new Rect(xR + i * (cw3 + 1.2f * u), yR, cw3, 7.2f * u), Settings.CrewNames[i], Settings.CrewMode == i ? Kind.Primary : Kind.Ghost, 2.5f))
+                { Settings.CrewMode = i; Settings.Save(); }
+            yR += 7.2f * u + 2.6f * u;
+
+            Txt(new Rect(xR, yR, colW, 3.5f * u), "VELOCIDADE DA CARRETA", 2.3f, TextAnchor.MiddleLeft, Accent);
+            yR += 4f * u;
+            for (int i = 0; i < Settings.TruckSpeedNames.Length; i++)
+                if (Btn(new Rect(xR + i * (cw3 + 1.2f * u), yR, cw3, 7.2f * u), Settings.TruckSpeedNames[i], Settings.TruckSpeed == i ? Kind.Primary : Kind.Ghost, 2.6f))
+                { Settings.TruckSpeed = i; Settings.Save(); }
+            yR += 7.2f * u + 3.2f * u;
+
+            // botão grande JOGAR
+            if (Btn(new Rect(xR, yR, colW, 13f * u), "JOGAR!", Kind.Primary, 6f)) game.StartGame();
         }
 
         // ---------------- carretas ----------------
