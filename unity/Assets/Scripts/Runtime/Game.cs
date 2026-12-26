@@ -267,9 +267,9 @@ namespace CarretaJoy
                 urp.renderScale = Mathf.Clamp(rs * 1920f / Mathf.Max(Screen.width, Screen.height), 0.5f, 1f);
                 urp.shadowDistance = Settings.Quality == 0 ? 25f : Settings.Quality == 1 ? 45f : 70f;
             }
-            city.loadRadius = Settings.Quality == 0 ? 300f : Settings.Quality == 1 ? 400f : 520f;
+            city.loadRadius = Settings.Quality == 0 ? 300f : Settings.Quality == 1 ? 420f : 540f;
             city.unloadRadius = city.loadRadius + 200f;
-            city.detailRadius = Settings.Quality == 0 ? 0f : Settings.Quality == 1 ? 180f : 260f;
+            city.detailRadius = Settings.Quality == 0 ? 150f : Settings.Quality == 1 ? 260f : 380f;
             bloom.active = Settings.Quality > 0;
             rig.mode = Settings.CamMode;
             if (truck != null) truck.cruise = Settings.TruckSpeedValue;
@@ -297,7 +297,7 @@ namespace CarretaJoy
             RenderSettings.skybox = sky;
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = 250f; RenderSettings.fogEndDistance = 1600f;
+            RenderSettings.fogStartDistance = 260f; RenderSettings.fogEndDistance = 1650f;
             RenderSettings.sun = sun;
 
             var vgo = new GameObject("PosProcessamento");
@@ -308,8 +308,8 @@ namespace CarretaJoy
             bloom.threshold.Override(1.0f); bloom.intensity.Override(0.8f); bloom.scatter.Override(0.65f);
             var tm = prof.Add<Tonemapping>(true); tm.mode.Override(TonemappingMode.ACES);
             color = prof.Add<ColorAdjustments>(true);
-            color.saturation.Override(12f); color.contrast.Override(8f); color.postExposure.Override(0.25f);
-            var vig = prof.Add<Vignette>(true); vig.intensity.Override(0.22f); vig.smoothness.Override(0.4f);
+            color.saturation.Override(16f); color.contrast.Override(10f); color.postExposure.Override(0.25f);
+            var vig = prof.Add<Vignette>(true); vig.intensity.Override(0.18f); vig.smoothness.Override(0.42f);
             volume.sharedProfile = prof;
         }
 
@@ -320,25 +320,25 @@ namespace CarretaJoy
             {
                 sun.color = new Color(0.55f, 0.65f, 1f); sun.intensity = 0.25f;
                 sun.transform.rotation = Quaternion.Euler(55, -40, 0);
-                RenderSettings.ambientSkyColor = new Color(0.16f, 0.18f, 0.32f);
-                RenderSettings.ambientEquatorColor = new Color(0.12f, 0.10f, 0.20f);
-                RenderSettings.ambientGroundColor = new Color(0.06f, 0.05f, 0.08f);
-                RenderSettings.fogColor = new Color(0.06f, 0.07f, 0.14f);
-                sky.SetFloat("_Exposure", 0.12f); sky.SetFloat("_AtmosphereThickness", 0.55f); sky.SetColor("_SkyTint", new Color(0.25f, 0.25f, 0.6f));
-                bloom.intensity.Override(1.6f); bloom.threshold.Override(0.85f);
-                color.postExposure.Override(0.45f);
+                RenderSettings.ambientSkyColor = new Color(0.18f, 0.20f, 0.36f);
+                RenderSettings.ambientEquatorColor = new Color(0.14f, 0.12f, 0.22f);
+                RenderSettings.ambientGroundColor = new Color(0.07f, 0.06f, 0.10f);
+                RenderSettings.fogColor = new Color(0.06f, 0.08f, 0.16f);
+                sky.SetFloat("_Exposure", 0.14f); sky.SetFloat("_AtmosphereThickness", 0.58f); sky.SetColor("_SkyTint", new Color(0.24f, 0.26f, 0.62f));
+                bloom.intensity.Override(1.65f); bloom.threshold.Override(0.85f);
+                color.postExposure.Override(0.48f);
             }
             else
             {
-                sun.color = new Color(1f, 0.95f, 0.86f); sun.intensity = 1.35f;
-                sun.transform.rotation = Quaternion.Euler(48, -35, 0);
-                RenderSettings.ambientSkyColor = new Color(0.62f, 0.72f, 0.92f);
-                RenderSettings.ambientEquatorColor = new Color(0.55f, 0.55f, 0.52f);
-                RenderSettings.ambientGroundColor = new Color(0.32f, 0.30f, 0.26f);
-                RenderSettings.fogColor = new Color(0.72f, 0.82f, 0.95f);
-                sky.SetFloat("_Exposure", 1.25f); sky.SetFloat("_AtmosphereThickness", 0.9f); sky.SetColor("_SkyTint", new Color(0.5f, 0.6f, 0.9f));
-                bloom.intensity.Override(0.6f); bloom.threshold.Override(1.05f);
-                color.postExposure.Override(0.2f);
+                sun.color = new Color(1f, 0.96f, 0.88f); sun.intensity = 1.42f;
+                sun.transform.rotation = Quaternion.Euler(50, -35, 0);
+                RenderSettings.ambientSkyColor = new Color(0.64f, 0.76f, 0.96f);
+                RenderSettings.ambientEquatorColor = new Color(0.58f, 0.57f, 0.54f);
+                RenderSettings.ambientGroundColor = new Color(0.35f, 0.33f, 0.28f);
+                RenderSettings.fogColor = new Color(0.74f, 0.85f, 0.98f);
+                sky.SetFloat("_Exposure", 1.28f); sky.SetFloat("_AtmosphereThickness", 0.86f); sky.SetColor("_SkyTint", new Color(0.45f, 0.62f, 0.95f));
+                bloom.intensity.Override(0.65f); bloom.threshold.Override(1.05f);
+                color.postExposure.Override(0.24f);
             }
             Mats.ApplyNight(n);
             truck.SetNight(n);

@@ -219,7 +219,7 @@ namespace CarretaJoy.EditorTools
             if (assetPath.Contains("/Resources/Traffic/") || assetPath.Contains("/Resources/Houses/"))
             {
                 var tt = (TextureImporter)assetImporter;
-                tt.filterMode = FilterMode.Point; tt.mipmapEnabled = false; tt.textureCompression = TextureImporterCompression.Uncompressed;
+                tt.isReadable = true; tt.filterMode = FilterMode.Point; tt.mipmapEnabled = false; tt.textureCompression = TextureImporterCompression.Uncompressed;
                 return;
             }
             if (!(IsChar(assetPath) || IsVehicle(assetPath))) return;

@@ -182,7 +182,7 @@ namespace CarretaJoy.EditorTools
                 }
             }
 
-            // 5. Validar People/*.fbx (Quaternius)
+            // 5. Validar People/*.fbx (Quaternius — T-pose +Z, 21 bones, HumanPoseHandler e retargeting)
             if (AssetDatabase.IsValidFolder("Assets/Resources/People"))
             {
                 int peopleOk = 0;
@@ -190,17 +190,74 @@ namespace CarretaJoy.EditorTools
                 {
                     string p = AssetDatabase.GUIDToAssetPath(guid);
                     if (!p.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase)) continue;
+                    string pName = Path.GetFileNameWithoutExtension(p);
+                    var go = AssetDatabase.LoadAssetAtPath<GameObject>(p);
                     var av = AssetDatabase.LoadAssetAtPath<Avatar>(p);
-                    if (av == null || !av.isValid || !av.isHuman)
+                    if (go == null || av == null || !av.isValid || !av.isHuman)
                     {
                         totalCritical++;
-                        string line = $"[SkeletonDiagnosis] ERRO People {Path.GetFileName(p)}: Avatar Humanoid inválido";
+                        string line = $"[SkeletonDiagnosis] ERRO People {pName}: Avatar Humanoid inválido";
+                        report.AppendLine(line);
+                        Debug.LogError(line);
+                        continue;
+                    }
+                    var pIssues = new List<string>();
+                    var pNotes = new List<string>();
+                    var inst = UnityEngine.Object.Instantiate(go);
+                    inst.hideFlags = HideFlags.HideAndDontSave;
+                    inst.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                    inst.transform.localScale = Vector3.one;
+                    try
+                    {
+                        var an = inst.GetComponentInChildren<Animator>();
+                        if (an == null || an.avatar == null) pIssues.Add("Sem Animator/Avatar");
+                        else
+                        {
+                            var missing = new List<string>();
+                            foreach (var hb in CoreRequiredBones)
+                                if (an.GetBoneTransform(hb) == null) missing.Add(HumanTrait.BoneName[(int)hb]);
+                            if (missing.Count > 0) pIssues.Add($"Bones faltando: {string.Join(",", missing)}");
+                            CheckWorldPose(an, "Rest", expectForwardZ: true, minFootDot: 0.5f, pIssues, pNotes);
+                            using (var handler = new HumanPoseHandler(an.avatar, inst.transform))
+                            {
+                                var pose = new HumanPose();
+                                handler.GetHumanPose(ref pose);
+                                if (pose.muscles != null && pose.muscles.Length > 0)
+                                {
+                                    handler.SetHumanPose(ref pose);
+                                    CheckWorldPose(an, "HumanPoseRT", expectForwardZ: false, minFootDot: 0.45f, pIssues, pNotes);
+                                }
+                            }
+                            an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                            an.applyRootMotion = false;
+                            foreach (var (clipName, clip) in testClips)
+                            {
+                                if (clipName == "Agachado_Loop") continue;
+                                var (avgL, avgR, yawL, yawR, _) = SampleClipFootAlignment(an, clip, 6, logFrames: false);
+                                float thresh = clipName == "Idle" ? 0.35f : clipName == "Danca_Gangnam" ? -0.25f : 0.15f;
+                                if (avgL < thresh || avgR < thresh)
+                                    pIssues.Add($"Retarget {clipName} pés tortos (avgL={avgL:F2}, avgR={avgR:F2})");
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        UnityEngine.Object.DestroyImmediate(inst);
+                    }
+                    if (pIssues.Count > 0)
+                    {
+                        totalCritical += pIssues.Count;
+                        string line = $"[SkeletonDiagnosis] ERRO People {pName}: {string.Join(" | ", pIssues)}";
                         report.AppendLine(line);
                         Debug.LogError(line);
                     }
-                    else peopleOk++;
+                    else
+                    {
+                        peopleOk++;
+                        report.AppendLine($"[SkeletonDiagnosis] OK   People {pName}: {string.Join(" ", pNotes)}");
+                    }
                 }
-                report.AppendLine($"[SkeletonDiagnosis] People: {peopleOk} avatares Humanoid válidos");
+                report.AppendLine($"[SkeletonDiagnosis] People: {peopleOk} avatares Humanoid válidos e verificados em retargeting");
             }
 
             // 6. Validar todos os FBXs em Assets/Resources/Animations

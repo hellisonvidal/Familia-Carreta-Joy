@@ -51,46 +51,48 @@ namespace CarretaJoy
             return r.width >= 5f;
         }
         readonly HashSet<Vector2Int> queued = new HashSet<Vector2Int>();
-        Material ground, asphalt, dirt, sidewalk, water, roofTile, roofTile2, roofFlat, trunkMat, leafMat, araucariaMat;
+        Material ground, asphalt, dirt, sidewalk, water, roofTile, roofTile2, roofFlat, trunkMat, leafMat, leafMat2, ipeYellowMat, ipePinkMat, araucariaMat, poleMat, poleLightMat;
         readonly Dictionary<int, Material> wallMats = new Dictionary<int, Material>();
         Texture2D groundTex, winApt, winApt2, winHouse, winHouse2, asphaltTex, dirtTex;
+        Texture2D[] houseTexs;
+        Texture2D houseGlowTex;
         Rect groundRect;
         Mesh treeRound, treeArauc;
 
-        // Cores mais realistas e variadas para edifícios (tons terrosos, pastéis suaves, concreto)
+        // Paleta brasileira vibrante e realista (casas coloniais/modernas, prédios claros e comércio colorido)
         static readonly Color[] HouseCols = {
-            new Color(0.92f, 0.88f, 0.82f),  // bege claro
-            new Color(0.85f, 0.78f, 0.68f),  // terracota claro
-            new Color(0.78f, 0.82f, 0.88f),  // azul acinzentado claro
-            new Color(0.88f, 0.75f, 0.65f),  // salmão suave
-            new Color(0.72f, 0.82f, 0.75f),  // verde musgo claro
-            new Color(0.82f, 0.82f, 0.82f),  // cinza concreto
-            new Color(0.88f, 0.72f, 0.68f),  // tijolo suave
-            new Color(0.85f, 0.8f, 0.72f),   // areia
-            new Color(0.78f, 0.85f, 0.88f),  // azul pastel
-            new Color(0.9f, 0.85f, 0.78f),   // creme
-            new Color(0.75f, 0.78f, 0.72f),  // cinza verde
-            new Color(0.88f, 0.82f, 0.75f),  // pedra
+            new Color(0.96f, 0.92f, 0.82f),  // creme colonial
+            new Color(0.95f, 0.78f, 0.42f),  // amarelo ocre
+            new Color(0.68f, 0.83f, 0.95f),  // azul céu claro
+            new Color(0.93f, 0.64f, 0.52f),  // salmão / coral
+            new Color(0.68f, 0.86f, 0.74f),  // verde menta
+            new Color(0.96f, 0.96f, 0.95f),  // branco neve
+            new Color(0.88f, 0.56f, 0.44f),  // terracota vivo
+            new Color(0.92f, 0.84f, 0.68f),  // areia dourada
+            new Color(0.76f, 0.82f, 0.94f),  // lavanda azulado
+            new Color(0.95f, 0.85f, 0.72f),  // pêssego suave
+            new Color(0.78f, 0.86f, 0.72f),  // verde erva-mate
+            new Color(0.90f, 0.76f, 0.68f),  // rosado suave
         };
         static readonly Color[] AptCols = {
-            new Color(0.88f, 0.86f, 0.82f),  // concreto claro
-            new Color(0.8f, 0.75f, 0.68f),   // concreto envelhecido
-            new Color(0.72f, 0.7f, 0.72f),   // cinza azulado
-            new Color(0.72f, 0.62f, 0.55f),  // tijolo antigo
-            new Color(0.65f, 0.7f, 0.78f),   // azul cinza
-            new Color(0.82f, 0.8f, 0.75f),   // bege cimento
-            new Color(0.75f, 0.72f, 0.68f),  // cimento queimado
-            new Color(0.8f, 0.78f, 0.72f),   // argamassa
+            new Color(0.94f, 0.93f, 0.90f),  // branco arquitetônico
+            new Color(0.88f, 0.82f, 0.73f),  // areia / travertino
+            new Color(0.74f, 0.80f, 0.88f),  // azul urbano
+            new Color(0.84f, 0.66f, 0.56f),  // tijolo aparente claro
+            new Color(0.68f, 0.76f, 0.84f),  // ardósia azulada
+            new Color(0.92f, 0.86f, 0.74f),  // creme solar
+            new Color(0.78f, 0.83f, 0.78f),  // verde sálvia moderno
+            new Color(0.86f, 0.84f, 0.81f),  // concreto pérola
         };
         static readonly Color[] ShopCols = {
-            new Color(0.85f, 0.35f, 0.3f),   // vermelho tijolo
-            new Color(0.9f, 0.7f, 0.25f),    // ocre
-            new Color(0.35f, 0.5f, 0.8f),    // azul comercial
-            new Color(0.4f, 0.65f, 0.45f),   // verde fachada
-            new Color(0.9f, 0.88f, 0.85f),   // branco sujo
-            new Color(0.88f, 0.55f, 0.25f),  // laranja queimado
-            new Color(0.7f, 0.65f, 0.6f),    // rosa velho
-            new Color(0.65f, 0.6f, 0.55f),   // marrom comércio
+            new Color(0.90f, 0.30f, 0.26f),  // vermelho vivo
+            new Color(0.96f, 0.74f, 0.20f),  // amarelo ouro
+            new Color(0.24f, 0.54f, 0.88f),  // azul royal comercial
+            new Color(0.26f, 0.72f, 0.46f),  // verde esmeralda
+            new Color(0.96f, 0.94f, 0.90f),  // marfim comercial
+            new Color(0.94f, 0.52f, 0.20f),  // laranja vibrante
+            new Color(0.82f, 0.36f, 0.56f),  // magenta / rosa loja
+            new Color(0.22f, 0.66f, 0.76f),  // turquesa
         };
 
         // =====================================================================
@@ -99,7 +101,22 @@ namespace CarretaJoy
         readonly List<HouseModel> houseModels = new List<HouseModel>();
         Material[] houseMats;
         readonly HashSet<Vector2Int> detailed = new HashSet<Vector2Int>();
-        public float detailRadius = 220f;   // 0 = desliga (gráficos leves)
+        public float detailRadius = 260f;
+
+        static readonly (string roof, Color mainWall, Color subWall)[] HouseVariants = {
+            ("telhado_barro",  new Color(0.96f, 0.93f, 0.85f), new Color(0.85f, 0.54f, 0.40f)), // branco c/ detalhe terracota
+            ("telhado_barro",  new Color(0.95f, 0.80f, 0.45f), new Color(0.96f, 0.94f, 0.88f)), // amarelo colonial
+            ("telhado_cinza",  new Color(0.72f, 0.85f, 0.96f), new Color(0.95f, 0.96f, 0.98f)), // azul claro moderno
+            ("telhado_barro",  new Color(0.93f, 0.68f, 0.56f), new Color(0.96f, 0.92f, 0.86f)), // salmão / coral
+            ("telhado_marrom", new Color(0.72f, 0.88f, 0.76f), new Color(0.94f, 0.95f, 0.90f)), // verde menta
+            ("telhado_cinza",  new Color(0.96f, 0.96f, 0.96f), new Color(0.55f, 0.60f, 0.68f)), // branco e cinza moderno
+            ("telhado_barro",  new Color(0.93f, 0.86f, 0.72f), new Color(0.76f, 0.48f, 0.34f)), // areia e tijolo
+            ("telhado_marrom", new Color(0.96f, 0.86f, 0.74f), new Color(0.62f, 0.44f, 0.32f)), // pêssego e madeira
+            ("telhado_cinza",  new Color(0.80f, 0.83f, 0.94f), new Color(0.96f, 0.96f, 0.98f)), // lavanda claro
+            ("telhado_barro",  new Color(0.86f, 0.56f, 0.43f), new Color(0.95f, 0.91f, 0.83f)), // terracota
+            ("telhado_marrom", new Color(0.84f, 0.90f, 0.74f), new Color(0.95f, 0.94f, 0.88f)), // verde chá
+            ("telhado_cinza",  new Color(0.92f, 0.82f, 0.76f), new Color(0.45f, 0.48f, 0.54f)), // rosado urbano
+        };
 
         void LoadHouses()
         {
@@ -120,22 +137,75 @@ namespace CarretaJoy
                 m = Matrix4x4.Translate(new Vector3(-(mn.x + mx.x) / 2f, -mn.y, -(mn.z + mx.z) / 2f)) * m;
                 houseModels.Add(new HouseModel { mesh = mf.sharedMesh, baseM = m, sx = size.x, sz = size.z, sy = size.y });
             }
-            var tex = new[] { "telhado_barro", "telhado_barro", "telhado_cinza", "telhado_marrom" };
-            houseMats = new Material[tex.Length];
-            for (int i = 0; i < tex.Length; i++)
+
+            // Mapa de emissão para janelas das casas 3D (célula strip=2, col=5 no colormap da Kenney)
+            houseGlowTex = new Texture2D(64, 64, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            var gpx = new Color32[64 * 64];
+            for (int y = 0; y < 64; y++)
             {
-                houseMats[i] = new Material(Mats.Lit(Color.white, 0.2f));
-                var t2 = Resources.Load<Texture2D>("Houses/" + tex[i]);
-                if (t2) houseMats[i].SetTexture("_BaseMap", t2);
-                houseMats[i].SetColor("_BaseColor", Color.white); houseMats[i].SetFloat("_Smoothness", 0.2f);
+                int strip = (y * 4) / 64;
+                for (int x = 0; x < 64; x++)
+                {
+                    int col = (x * 8) / 64;
+                    gpx[y * 64 + x] = (strip == 2 && col == 5) ? new Color32(255, 214, 135, 255) : new Color32(0, 0, 0, 255);
+                }
+            }
+            houseGlowTex.SetPixels32(gpx);
+            houseGlowTex.Apply(false);
+
+            houseMats = new Material[HouseVariants.Length];
+            houseTexs = new Texture2D[HouseVariants.Length];
+            for (int i = 0; i < HouseVariants.Length; i++)
+            {
+                var hv = HouseVariants[i];
+                var src = Resources.Load<Texture2D>("Houses/" + hv.roof);
+                Texture2D custom = src;
+                if (src != null && src.isReadable)
+                {
+                    int W = src.width, H = src.height;
+                    var px = src.GetPixels32();
+                    for (int y = 0; y < H; y++)
+                    {
+                        int strip = (y * 4) / H;
+                        float sh = Mathf.Lerp(0.84f, 1.08f, (y % (H / 4)) / (float)Mathf.Max(1, H / 4 - 1));
+                        for (int x = 0; x < W; x++)
+                        {
+                            int col = (x * 8) / W;
+                            if (strip == 1 && (col == 3 || col == 4))
+                            {
+                                Color wc = (col == 3 ? hv.mainWall : hv.subWall) * sh;
+                                px[y * W + x] = new Color32(
+                                    (byte)Mathf.Clamp(Mathf.RoundToInt(wc.r * 255f), 0, 255),
+                                    (byte)Mathf.Clamp(Mathf.RoundToInt(wc.g * 255f), 0, 255),
+                                    (byte)Mathf.Clamp(Mathf.RoundToInt(wc.b * 255f), 0, 255), 255);
+                            }
+                            else if (strip == 2 && col == 5)
+                            {
+                                // Vidro das janelas mais bonito de dia
+                                Color gc = new Color(0.26f, 0.38f, 0.52f) * sh;
+                                px[y * W + x] = new Color32((byte)(gc.r * 255), (byte)(gc.g * 255), (byte)(gc.b * 255), 255);
+                            }
+                        }
+                    }
+                    custom = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+                    custom.SetPixels32(px);
+                    custom.Apply(false);
+                    houseTexs[i] = custom;
+                }
+                var hm = Mats.Glow(Color.white, 1.5f, nightOnly: true);
+                if (custom != null) hm.SetTexture("_BaseMap", custom);
+                hm.SetTexture("_EmissionMap", houseGlowTex);
+                hm.SetColor("_BaseColor", src != null && src.isReadable ? Color.white : hv.mainWall);
+                hm.SetFloat("_Smoothness", 0.22f);
+                houseMats[i] = hm;
             }
         }
 
-        /// <summary>Troca a casa-caixote por uma casa modelada, encaixada no terreno (orientada pelo lado maior).</summary>
+        /// <summary>Troca caixotes baixos (casas e sobrados) por casas 3D modeladas e coloridas, encaixadas no terreno.</summary>
         bool KenneyHouse(MultiMesh mb, MultiMesh coll, PgMap.Building b, float gmin)
         {
             int n = b.pts.Length;
-            if (houseModels.Count == 0 || n < 4 || n > 6) return false;
+            if (houseModels.Count == 0 || n < 4 || n > 8) return false;
             // lado mais comprido = direção da casa
             int best = 0; float bl = 0;
             for (int i = 0; i < n; i++) { float l = (b.pts[(i + 1) % n] - b.pts[i]).sqrMagnitude; if (l > bl) { bl = l; best = i; } }
@@ -149,14 +219,16 @@ namespace CarretaJoy
                 area += p.x * q.y - q.x * p.y;
             }
             float L = a1 - a0, Wd = c1 - c0;
-            if (L < 4.5f || Wd < 4f || L > 20f || Wd > 16f) return false;
-            if (Mathf.Abs(area) / 2f < 0.72f * L * Wd) return false;   // só formatos quase retangulares
+            if (L < 4.0f || Wd < 3.6f || L > 24f || Wd > 18.5f) return false;
+            if (Mathf.Abs(area) / 2f < 0.64f * L * Wd) return false;   // formatos retangulares ou levemente irregulares
             Vector2 cen = dir * ((a0 + a1) / 2f) + per * ((c0 + c1) / 2f);
             int h = ((int)(cen.x * 7.31f) * 73856093 ^ (int)(cen.y * 3.17f) * 19349663) & 0x7FFFFFFF;
             var hm = houseModels[h % houseModels.Count];
             bool longX = hm.sx >= hm.sz;
             float mLong = longX ? hm.sx : hm.sz, mShort = longX ? hm.sz : hm.sx;
-            float kL = L / mLong, kW = Wd / mShort, kY = Mathf.Sqrt(kL * kW) * 1.05f;
+            float kL = L / mLong, kW = Wd / mShort;
+            float targetH = Mathf.Clamp(b.height * 0.22f, 0.85f, 1.45f);
+            float kY = Mathf.Sqrt(kL * kW) * targetH;
             float yaw = Mathf.Atan2(-dir.y, dir.x) * Mathf.Rad2Deg + (longX ? 0f : 90f) + ((h >> 3) % 2 == 0 ? 180f : 0f);
             var scale = longX ? new Vector3(kL, kY, kW) : new Vector3(kW, kY, kL);
             var mtx = Matrix4x4.TRS(new Vector3(cen.x, gmin - 0.08f, cen.y), Quaternion.Euler(0, yaw, 0), scale) * hm.baseM;
@@ -289,7 +361,7 @@ namespace CarretaJoy
             // ruas e calçadas também têm chão de colisão: os pés pisam no asfalto (que fica uns centímetros
             // acima do relevo), e não afundam nele
             var groundColl = new MultiMesh();
-            foreach (var r in c.roads) { AddRoad(mb, r); AddRoad(groundColl, r); }
+            foreach (var r in c.roads) { AddRoad(mb, r, detail); AddRoad(groundColl, r, false); }
             var rg = groundColl.Emit(root.transform, "ChaoRuas", false);
             if (rg != null)
             {
@@ -382,15 +454,54 @@ namespace CarretaJoy
         // ---------------- ruas ----------------
         // tipos na mesma ordem do build_map.py
         static readonly string[] RoadTypes = { "motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "service", "pedestrian", "footway", "path", "steps", "track", "cycleway" };
-        void AddRoad(MultiMesh mb, PgMap.Road r)
+        void AddRoad(MultiMesh mb, PgMap.Road r, bool props = false)
         {
             string t = r.type < RoadTypes.Length ? RoadTypes[r.type] : "residential";
             bool foot = t == "footway" || t == "path" || t == "steps" || t == "cycleway" || t == "pedestrian";
             float rank = t == "primary" || t == "trunk" || t == "motorway" ? 4 : t == "secondary" ? 3 : t == "tertiary" ? 2 : 1;
             if (r.sidewalk && !foot)
+            {
                 AddRibbon(mb, sidewalk, r.pts, r.width + 4.4f, 0.07f, false, (r.width + 4.4f) * 0.5f);
+                if (props && r.width >= 6f) AddStreetLights(mb, r.pts, r.width);
+            }
             Material m = foot ? sidewalk : r.unpaved || t == "track" ? dirt : asphalt;
             AddRibbon(mb, m, r.pts, r.width, foot ? 0.1f : 0.11f + rank * 0.006f, !foot && !r.unpaved, foot ? 3f : 20f);
+        }
+
+        /// <summary>Postes de iluminação pública ao longo das calçadas nos quarteirões próximos (acendem à noite sem pesar na física).</summary>
+        void AddStreetLights(MultiMesh mb, Vector2[] pts, float roadWidth)
+        {
+            if (pts == null || pts.Length < 2 || poleMat == null || poleLightMat == null) return;
+            var P = mb.Get(poleMat);
+            var G = mb.Get(poleLightMat);
+            float acc = 14f;
+            int sideFlip = 0;
+            float offset = roadWidth * 0.5f + 2.02f;
+            for (int i = 0; i < pts.Length - 1; i++)
+            {
+                Vector2 a = pts[i], b = pts[i + 1];
+                float segLen = Vector2.Distance(a, b);
+                if (segLen < 0.5f) continue;
+                Vector2 dir = (b - a) / segLen;
+                Vector2 nrm = new Vector2(-dir.y, dir.x);
+                float d = acc;
+                while (d < segLen - 4f)
+                {
+                    float side = (sideFlip++ & 1) == 0 ? 1f : -1f;
+                    Vector2 bp = a + dir * d + nrm * (side * offset);
+                    float y = map.Height(bp.x, bp.y) + 0.07f;
+                    Vector3 baseP = new Vector3(bp.x, y, bp.y);
+                    Vector3 toRoad = new Vector3(-nrm.x * side, 0f, -nrm.y * side);
+                    // poste vertical + braço voltado para a pista + luminária que brilha à noite
+                    Cyl(P, baseP, 0.09f, 0.06f, 5.4f, 5);
+                    Vector3 armMid = baseP + Vector3.up * 5.35f + toRoad * 0.65f;
+                    BoxTo(P, armMid, new Vector3(Mathf.Abs(toRoad.x) * 1.3f + 0.10f, 0.09f, Mathf.Abs(toRoad.z) * 1.3f + 0.10f));
+                    BoxTo(G, baseP + Vector3.up * 5.26f + toRoad * 1.22f, new Vector3(0.32f, 0.10f, 0.32f));
+                    d += 42f;
+                }
+                acc = d - segLen;
+                if (acc < 4f) acc = 4f;
+            }
         }
 
         void AddRibbon(MultiMesh mb, Material mat, Vector2[] pts, float width, float lift, bool lanes, float vScale)
@@ -431,13 +542,19 @@ namespace CarretaJoy
             foreach (var p in b.pts) { float h = map.Height(p.x, p.y); gmin = Mathf.Min(gmin, h); gmax = Mathf.Max(gmax, h); cen += p; }
             cen /= n;
             float baseY = gmin - 0.6f, top = gmax + b.height;
-            bool house = b.kind == 0, ind = b.kind == 4;
-            if (house && detail && b.height < 9f && KenneyHouse(mb, coll, b, gmin)) return;
-            Material wall = WallMat(b.kind, b.color);
+            int lotHash = ((int)(cen.x * 5.17f) * 73856093 ^ (int)(cen.y * 3.91f) * 19349663) & 0x7FFFFFFF;
+            bool house = b.kind == 0;
+            bool lowRiseToHouse = (b.kind == 1 && b.height <= 11.8f) || (b.kind == 2 && b.height <= 9.8f && (lotHash % 5) < 3);
+            bool ind = b.kind == 4;
+            if (detail && ((house && b.height < 11.5f) || lowRiseToHouse) && KenneyHouse(mb, coll, b, gmin)) return;
+
+            int effKind = lowRiseToHouse ? 0 : b.kind;
+            Material wall = WallMat(effKind, b.color);
             var W = mb.Get(wall); var Cc = coll.Get(wall);
             // lojas no térreo: comércio sempre, metade dos prédios de apartamento
-            bool shop = b.kind == 2 || (b.kind == 1 && (b.color & 1) == 0 && b.height < 40f);
+            bool shop = !lowRiseToHouse && (b.kind == 2 || (b.kind == 1 && (b.color & 1) == 0 && b.height < 40f));
             var S = shop ? mb.Get(ShopMat(b.color)) : null;
+            var awningLayer = (shop && detail) ? mb.Get(Mats.Lit(ShopCols[(b.color + 2) % ShopCols.Length], 0.2f)) : null;
             float per = 0;
             for (int i = 0; i < n; i++)
             {
@@ -448,15 +565,23 @@ namespace CarretaJoy
                 var a = new Vector3(p0.x, baseY, p0.y); var bb = new Vector3(p1.x, baseY, p1.y);
                 var c = new Vector3(p1.x, top, p1.y); var d = new Vector3(p0.x, top, p0.y);
                 // a textura tem 4 x 4 janelas: cada janela = um vão de 3,2 m (3,6 m na casa) x um andar
-                float cell = house ? 3.6f : 3.2f, floorH = ind ? 7f : 3.1f;
+                float cell = (house || lowRiseToHouse) ? 3.6f : 3.2f, floorH = ind ? 7f : 3.1f;
                 float u0 = per / cell / 4f, u1 = (per + len) / cell / 4f, v0 = (baseY - gmin) / floorH / 4f, v1 = (top - gmin) / floorH / 4f;
                 if (ind) { u0 = u1 = 0.02f; v0 = v1 = 0.02f; }
                 if (shop && shopTex != null && top - gmin > 6.5f)
                 {
-                    // térreo com lojas e os andares de cima com janelas
+                    // térreo com lojas, toldo 3D colorido e andares de cima com janelas
                     float gy = gmin + 3.6f;
                     var am = new Vector3(p0.x, gy, p0.y); var bm = new Vector3(p1.x, gy, p1.y);
                     S.Quad(a, bb, bm, am, outN, new Vector2(u0, 0f), new Vector2(u1, 0f), new Vector2(u1, 1f), new Vector2(u0, 1f));
+                    if (awningLayer != null && len >= 4f)
+                    {
+                        Vector3 awTop0 = new Vector3(p0.x, gmin + 3.25f, p0.y) + outN * 0.04f;
+                        Vector3 awTop1 = new Vector3(p1.x, gmin + 3.25f, p1.y) + outN * 0.04f;
+                        Vector3 awTip0 = new Vector3(p0.x, gmin + 2.82f, p0.y) + outN * 0.85f;
+                        Vector3 awTip1 = new Vector3(p1.x, gmin + 2.82f, p1.y) + outN * 0.85f;
+                        awningLayer.Quad(awTip0, awTip1, awTop1, awTop0, (outN + Vector3.up * 1.4f).normalized, Vector2.zero, Vector2.right, Vector2.one, Vector2.up);
+                    }
                     float vg = (gy - gmin) / floorH / 4f;
                     W.Quad(am, bm, c, d, outN, new Vector2(u0, vg), new Vector2(u1, vg), new Vector2(u1, v1), new Vector2(u0, v1));
                 }
@@ -464,8 +589,9 @@ namespace CarretaJoy
                 Cc.Quad(a, bb, c, d, outN, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
                 per += len;
             }
-            // telhado
-            if (b.roof == 1 && n == 4) AddGable(mb, b.pts, top, b.color);
+            // telhado: telhado de barro em duas águas para casas/sobrados de 4 lados; laje com platibanda nos prédios maiores
+            bool pitchedRoof = (b.roof == 1 || ((house || lowRiseToHouse) && b.height < 10.5f)) && n == 4;
+            if (pitchedRoof) AddGable(mb, b.pts, top, b.color);
             else
             {
                 var R = mb.Get(roofFlat); var Rc = coll.Get(roofFlat);
@@ -477,11 +603,26 @@ namespace CarretaJoy
                         R.TriV(A, B, Cv, Vector3.up, new Vector2(p0.x, p0.y) * 0.25f, new Vector2(p1.x, p1.y) * 0.25f, new Vector2(p2.x, p2.y) * 0.25f);
                         Rc.TriV(A, B, Cv, Vector3.up, Vector2.zero, Vector2.zero, Vector2.zero);
                     }
-                // caixa d'água/platibanda nos prédios altos
+                // platibanda/cornija no topo para dar acabamento arquitetônico aos prédios
+                if (detail && b.height >= 6.5f)
+                {
+                    float ph = 0.45f;
+                    for (int i = 0; i < n; i++)
+                    {
+                        Vector2 p0 = b.pts[i], p1 = b.pts[(i + 1) % n];
+                        if ((p1 - p0).sqrMagnitude < 0.1f) continue;
+                        var outN = new Vector3(p1.y - p0.y, 0, -(p1.x - p0.x)).normalized;
+                        if (Vector2.Dot(new Vector2(outN.x, outN.z), (p0 + p1) / 2 - cen) < 0) outN = -outN;
+                        Vector3 e0 = new Vector3(p0.x, top, p0.y) + outN * 0.12f;
+                        Vector3 e1 = new Vector3(p1.x, top, p1.y) + outN * 0.12f;
+                        R.Quad(e0, e1, e1 + Vector3.up * ph, e0 + Vector3.up * ph, outN, Vector2.zero, Vector2.right, Vector2.one, Vector2.up);
+                    }
+                }
+                // caixa d'água nos prédios altos
                 if (b.kind == 1 && b.height > 15)
                 {
-                    var s = 2.2f; var cc = new Vector3(cen.x, top, cen.y);
-                    BoxTo(R, cc + Vector3.up * 1.2f, new Vector3(s, 2.4f, s));
+                    var s = 2.4f; var cc = new Vector3(cen.x, top, cen.y);
+                    BoxTo(R, cc + Vector3.up * 1.3f, new Vector3(s, 2.6f, s));
                 }
             }
         }
@@ -557,23 +698,28 @@ namespace CarretaJoy
             int key = 9000 + color % 8;
             if (wallMats.TryGetValue(key, out var m)) return m;
             m = Mats.Glow(new Color(1f, 0.9f, 0.7f), 1.2f, true);
-            m.SetColor("_BaseColor", Color.Lerp(Color.white, AptCols[color % AptCols.Length], 0.5f));
+            m.SetColor("_BaseColor", Color.Lerp(Color.white, ShopCols[color % ShopCols.Length], 0.45f));
             m.SetTexture("_BaseMap", shopTex); m.SetTexture("_EmissionMap", shopGlow);
             m.SetFloat("_Smoothness", 0.35f);
             wallMats[key] = m;
             return m;
         }
 
-        // ---------------- árvores ----------------
+        // ---------------- árvores (araucárias, copas verdes e ipês floridos) ----------------
         void AddTree(MultiMesh mb, Vector2 p, int kind)
         {
             float h = map.Height(p.x, p.y);
-            float s = 0.8f + Mathf.Abs(Mathf.Sin(p.x * 12.9898f + p.y * 78.233f)) * 0.6f;
+            float s = 0.82f + Mathf.Abs(Mathf.Sin(p.x * 12.9898f + p.y * 78.233f)) * 0.62f;
             float rot = (p.x * 31.7f + p.y * 17.3f) % 360f;
             var mtx = Matrix4x4.TRS(new Vector3(p.x, h - 0.2f, p.y), Quaternion.Euler(0, rot, 0), Vector3.one * s);
             var mesh = kind == 0 ? treeArauc : treeRound;
+            int th = ((int)(p.x * 11.3f) * 73856093 ^ (int)(p.y * 7.7f) * 19349663) & 0x7FFFFFFF;
+            Material crown = kind == 0 ? araucariaMat
+                           : (th % 11 == 0) ? ipeYellowMat
+                           : (th % 13 == 0) ? ipePinkMat
+                           : (th % 2 == 0) ? leafMat : leafMat2;
             // submalhas: 0 = tronco, 1 = copa
-            var T = mb.Get(trunkMat); var Lf = mb.Get(kind == 0 ? araucariaMat : leafMat);
+            var T = mb.Get(trunkMat); var Lf = mb.Get(crown);
             T.AddMesh(mesh, 0, mtx); Lf.AddMesh(mesh, 1, mtx);
         }
 
@@ -829,22 +975,27 @@ namespace CarretaJoy
         {
             ground = new Material(Mats.Lit(Color.white, 0.05f));
             ground.SetTexture("_BaseMap", groundTex); ground.SetColor("_BaseColor", Color.white); ground.SetFloat("_Smoothness", 0.05f);
-            asphalt = Mats.Lit(Color.white, 0.4f); asphalt = new Material(asphalt);
+            asphalt = Mats.Lit(new Color(0.88f, 0.89f, 0.92f), 0.36f); asphalt = new Material(asphalt);
             if (asphaltTex) asphalt.SetTexture("_BaseMap", asphaltTex); else Debug.LogWarning("[PgCity] asphaltTex não encontrado");
             dirt = new Material(Mats.Lit(Color.white, 0.05f));
             if (dirtTex) dirt.SetTexture("_BaseMap", dirtTex); else Debug.LogWarning("[PgCity] dirtTex não encontrado");
-            sidewalk = new Material(Mats.Lit(new Color(0.9f, 0.88f, 0.84f), 0.15f));
+            sidewalk = new Material(Mats.Lit(new Color(0.93f, 0.91f, 0.87f), 0.16f));
             if (walkTex) sidewalk.SetTexture("_BaseMap", walkTex); else Debug.LogWarning("[PgCity] walkTex não encontrado");
-            water = Mats.Lit(new Color(0.18f, 0.42f, 0.62f), 0.92f);
-            roofTile = new Material(Mats.Lit(tileTex ? Color.white : new Color(0.72f, 0.33f, 0.2f), 0.2f));
+            water = Mats.Lit(new Color(0.14f, 0.48f, 0.68f), 0.94f);
+            roofTile = new Material(Mats.Lit(tileTex ? new Color(0.96f, 0.88f, 0.84f) : new Color(0.76f, 0.35f, 0.20f), 0.22f));
             if (tileTex) roofTile.SetTexture("_BaseMap", tileTex); else Debug.LogWarning("[PgCity] tileTex não encontrado");
-            roofTile2 = new Material(Mats.Lit(tileTex ? new Color(0.8f, 0.72f, 0.7f) : new Color(0.55f, 0.27f, 0.2f), 0.2f));
+            roofTile2 = new Material(Mats.Lit(tileTex ? new Color(0.82f, 0.70f, 0.65f) : new Color(0.56f, 0.28f, 0.19f), 0.22f));
             if (tileTex) roofTile2.SetTexture("_BaseMap", tileTex);
-            roofFlat = new Material(Mats.Lit(new Color(0.8f, 0.8f, 0.8f), 0.15f));
+            roofFlat = new Material(Mats.Lit(new Color(0.82f, 0.82f, 0.83f), 0.16f));
             if (slabTex) roofFlat.SetTexture("_BaseMap", slabTex); else Debug.LogWarning("[PgCity] slabTex não encontrado");
-            trunkMat = Mats.Lit(new Color(0.38f, 0.26f, 0.17f), 0.1f);
-            leafMat = Mats.Lit(new Color(0.24f, 0.52f, 0.22f), 0.1f);
-            araucariaMat = Mats.Lit(new Color(0.12f, 0.33f, 0.16f), 0.1f);
+            trunkMat = Mats.Lit(new Color(0.40f, 0.27f, 0.17f), 0.10f);
+            leafMat = Mats.Lit(new Color(0.22f, 0.58f, 0.24f), 0.12f);
+            leafMat2 = Mats.Lit(new Color(0.32f, 0.64f, 0.22f), 0.12f);
+            ipeYellowMat = Mats.Lit(new Color(0.98f, 0.80f, 0.14f), 0.16f);
+            ipePinkMat = Mats.Lit(new Color(0.92f, 0.36f, 0.68f), 0.16f);
+            araucariaMat = Mats.Lit(new Color(0.13f, 0.38f, 0.18f), 0.12f);
+            poleMat = Mats.Lit(new Color(0.24f, 0.26f, 0.30f), 0.55f, 0.65f);
+            poleLightMat = Mats.Glow(new Color(1f, 0.90f, 0.62f), 3.4f, nightOnly: true);
         }
 
         void OnDestroy()
@@ -852,6 +1003,9 @@ namespace CarretaJoy
             if (treeRound != null) Destroy(treeRound);
             if (treeArauc != null) Destroy(treeArauc);
             if (houseMats != null) foreach (var m in houseMats) if (m != null) Destroy(m);
+            if (houseTexs != null) foreach (var t in houseTexs) if (t != null) Destroy(t);
+            if (houseGlowTex != null) Destroy(houseGlowTex);
+            if (poleLightMat != null) Destroy(poleLightMat);
             if (ground != null) Destroy(ground);
             if (asphalt != null) Destroy(asphalt);
             if (dirt != null) Destroy(dirt);

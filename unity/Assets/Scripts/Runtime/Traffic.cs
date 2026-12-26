@@ -24,39 +24,151 @@ namespace CarretaJoy
 
         PgCity city; Truck truck;
         readonly List<GameObject> prefabs = new List<GameObject>();
+        readonly List<bool> isService = new List<bool>();
         readonly List<float> lens = new List<float>(), weights = new List<float>();
         readonly List<Car> cars = new List<Car>();
-        Material mat;
+        Material mat, serviceMat, wheelMat;
         Material[] carMats;
+        Texture2D[] carTexs;
+        Texture2D carGlowTex;
         readonly System.Random rnd = new System.Random(11);
         float spawnT;
         public System.Func<Vector3, float, bool> Blocked;   // tem alguém (menino) na frente?
+
+        static bool IsServiceVehicle(string file) =>
+            file == "taxi" || file == "police" || file == "ambulance" || file == "firetruck" || file == "garbage-truck";
 
         public void Init(PgCity c, Truck t)
         {
             city = c; truck = t;
             mat = Resources.Load<Material>("Materials/Transito");
-            carMats = new Material[CarColors.Length];
-            for (int i = 0; i < CarColors.Length; i++)
+            var baseTex = Resources.Load<Texture2D>("Traffic/colormap");
+            carGlowTex = MakeCarEmissionMap();
+
+            Material MakeCarMat(Texture2D tex, float smooth, float metal, bool emissive)
             {
-                if (mat != null)
+                Material cm;
+                if (emissive)
                 {
-                    var cm = new Material(mat);
-                    cm.SetColor("_BaseColor", CarColors[i]);
-                    carMats[i] = cm;
+                    cm = Mats.Glow(Color.white, 2.4f, nightOnly: true);
+                    cm.SetTexture("_EmissionMap", carGlowTex);
                 }
                 else
                 {
-                    carMats[i] = Mats.Lit(CarColors[i]);
+                    cm = mat != null ? new Material(mat) : new Material(Mats.Lit(Color.white, smooth, metal));
+                }
+                if (tex != null) cm.SetTexture("_BaseMap", tex);
+                cm.SetColor("_BaseColor", Color.white);
+                cm.SetFloat("_Smoothness", smooth);
+                cm.SetFloat("_Metallic", metal);
+                return cm;
+            }
+
+            bool canEditTex = baseTex != null && baseTex.isReadable;
+            Texture2D cleanBase = canEditTex ? RefineCarPalette(baseTex, null) : baseTex;
+            serviceMat = MakeCarMat(cleanBase, 0.65f, 0.16f, true);
+            wheelMat = MakeCarMat(cleanBase, 0.24f, 0.06f, false);
+
+            carMats = new Material[CarColors.Length];
+            carTexs = new Texture2D[CarColors.Length + (canEditTex ? 1 : 0)];
+            if (canEditTex) carTexs[CarColors.Length] = cleanBase;
+
+            for (int i = 0; i < CarColors.Length; i++)
+            {
+                if (canEditTex)
+                {
+                    carTexs[i] = RefineCarPalette(baseTex, CarColors[i]);
+                    carMats[i] = MakeCarMat(carTexs[i], 0.72f, 0.22f, true);
+                }
+                else
+                {
+                    var cm = MakeCarMat(baseTex, 0.68f, 0.18f, true);
+                    cm.SetColor("_BaseColor", Color.Lerp(Color.white, CarColors[i], 0.65f));
+                    carMats[i] = cm;
                 }
             }
             for (int i = 0; i < Models.Length; i++)
             {
                 var p = Resources.Load<GameObject>("Traffic/" + Models[i].file);
                 if (p == null) continue;
-                prefabs.Add(p); lens.Add(Models[i].len); weights.Add(Weight[i]);
+                prefabs.Add(p);
+                isService.Add(IsServiceVehicle(Models[i].file));
+                lens.Add(Models[i].len);
+                weights.Add(Weight[i]);
             }
         }
+
+        /// <summary>Mapa de emissão 8x4 do colormap da Kenney: acende apenas faróis (0,0), setas (0,1), lanternas (0,2) e giroflex (0,3).</summary>
+        static Texture2D MakeCarEmissionMap()
+        {
+            const int W = 64, H = 64;
+            var t = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[W * H];
+            for (int y = 0; y < H; y++)
+            {
+                int strip = (y * 4) / H;
+                for (int x = 0; x < W; x++)
+                {
+                    int col = (x * 8) / W;
+                    Color32 c = new Color32(0, 0, 0, 255);
+                    if (strip == 0)
+                    {
+                        if (col == 0) c = new Color32(255, 246, 220, 255);       // faróis dianteiros
+                        else if (col == 1) c = new Color32(190, 125, 20, 255);   // piscas âmbar suaves
+                        else if (col == 2) c = new Color32(245, 35, 30, 255);    // lanternas traseiras vermelhas
+                        else if (col == 3) c = new Color32(55, 115, 255, 255);   // giroflex azul (polícia/ambulância)
+                    }
+                    px[y * W + x] = c;
+                }
+            }
+            t.SetPixels32(px);
+            t.Apply(false);
+            return t;
+        }
+
+        /// <summary>Recolore apenas a faixa de pintura da lataria (strip 2: v=0.50..0.75) preservando vidros, pneus, rodas cromadas e faróis.</summary>
+        static Texture2D RefineCarPalette(Texture2D src, Color? paint)
+        {
+            int W = src.width, H = src.height;
+            var px = src.GetPixels32();
+            for (int y = 0; y < H; y++)
+            {
+                int strip = (y * 4) / H;
+                float vInStrip = ((y % (H / 4)) / (float)Mathf.Max(1, H / 4 - 1));
+                for (int x = 0; x < W; x++)
+                {
+                    int col = (x * 8) / W;
+                    int idx = y * W + x;
+                    if (strip == 1)
+                    {
+                        // Pneus pretos foscos, vidros automotivos fumê azulados e rodas de liga prateadas nítidas
+                        float shade = Mathf.Lerp(0.84f, 1.14f, vInStrip);
+                        if (col == 2) px[idx] = ToC32(new Color(0.13f, 0.13f, 0.15f) * shade);
+                        else if (col == 3) px[idx] = ToC32(new Color(0.20f, 0.27f, 0.36f) * shade);
+                        else if (col == 5) px[idx] = ToC32(new Color(0.76f, 0.80f, 0.87f) * shade);
+                    }
+                    else if (strip == 2 && paint.HasValue)
+                    {
+                        // Pintura automotiva com degradê suave de luz/sombra na carroceria
+                        Color baseC = paint.Value;
+                        // Mantém leve distinção em detalhes secundários (col 0..2 são detalhes/caçamba)
+                        if (col <= 1) baseC = Color.Lerp(baseC, new Color(0.22f, 0.23f, 0.26f), 0.35f);
+                        float shade = Mathf.Lerp(0.78f, 1.14f, vInStrip);
+                        px[idx] = ToC32(baseC * shade);
+                    }
+                }
+            }
+            var outTex = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            outTex.SetPixels32(px);
+            outTex.Apply(false);
+            return outTex;
+        }
+
+        static Color32 ToC32(Color c) => new Color32(
+            (byte)Mathf.Clamp(Mathf.RoundToInt(c.r * 255f), 0, 255),
+            (byte)Mathf.Clamp(Mathf.RoundToInt(c.g * 255f), 0, 255),
+            (byte)Mathf.Clamp(Mathf.RoundToInt(c.b * 255f), 0, 255), 255);
+
         public void SetTruck(Truck t) { truck = t; }
 
         int Max => Settings.Quality == 0 ? 12 : Settings.Quality == 1 ? 22 : 32;
@@ -70,20 +182,20 @@ namespace CarretaJoy
             return 0;
         }
 
-        // Cores variadas para os carros do trânsito
+        // Cores automotivas vibrantes e realistas (preservando vidros, rodas e faróis!)
         static readonly Color[] CarColors = {
-            new Color(0.85f, 0.15f, 0.15f),  // vermelho
-            new Color(0.15f, 0.35f, 0.75f),  // azul
-            new Color(0.9f, 0.75f, 0.1f),    // amarelo
-            new Color(0.2f, 0.65f, 0.25f),   // verde
-            new Color(0.9f, 0.9f, 0.92f),    // branco
-            new Color(0.15f, 0.15f, 0.18f),  // preto
-            new Color(0.55f, 0.55f, 0.6f),   // cinza
-            new Color(0.65f, 0.3f, 0.15f),   // marrom
-            new Color(0.8f, 0.4f, 0.1f),     // laranja
-            new Color(0.5f, 0.2f, 0.55f),    // roxo
-            new Color(0.1f, 0.6f, 0.65f),    // ciano
-            new Color(0.95f, 0.45f, 0.6f),   // rosa
+            new Color(0.84f, 0.14f, 0.16f),  // vermelho rubi
+            new Color(0.14f, 0.38f, 0.82f),  // azul metálico
+            new Color(0.94f, 0.95f, 0.97f),  // branco pérola
+            new Color(0.74f, 0.77f, 0.81f),  // prata metálico
+            new Color(0.17f, 0.18f, 0.21f),  // preto grafite
+            new Color(0.42f, 0.45f, 0.50f),  // cinza chumbo
+            new Color(0.14f, 0.58f, 0.32f),  // verde esmeralda
+            new Color(0.94f, 0.74f, 0.12f),  // amarelo solar
+            new Color(0.90f, 0.42f, 0.12f),  // laranja metálico
+            new Color(0.52f, 0.16f, 0.24f),  // vinho / bordô
+            new Color(0.12f, 0.58f, 0.68f),  // azul petróleo
+            new Color(0.78f, 0.70f, 0.58f),  // bege champanhe
         };
 
         Car Build(int k)
@@ -97,10 +209,15 @@ namespace CarretaJoy
             {
                 if (tr.name.StartsWith("wheel")) { car.wheels.Add(tr); if (tr.name.Contains("front")) fl = tr; else if (tr.name.Contains("back")) bl = tr; }
             }
-            // Cor aleatória para cada carro (usa material compartilhado pré-criado)
-            var carMat = (carMats != null && carMats.Length > 0) ? carMats[rnd.Next(carMats.Length)] : mat;
-            if (carMat != null)
-                foreach (var r in m.GetComponentsInChildren<Renderer>()) { r.sharedMaterial = carMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; }
+            // Veículos de serviço (polícia, táxi, ambulância, bombeiro) mantêm pintura oficial; carros civis ganham pintura automotiva
+            var bodyMat = isService[k] ? serviceMat : ((carMats != null && carMats.Length > 0) ? carMats[rnd.Next(carMats.Length)] : mat);
+            foreach (var r in m.GetComponentsInChildren<Renderer>())
+            {
+                bool isWheel = r.gameObject.name.StartsWith("wheel");
+                var assign = isWheel && wheelMat != null ? wheelMat : bodyMat;
+                if (assign != null) r.sharedMaterial = assign;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            }
             // vira o modelo para a frente ficar em +Z (das rodas de trás para as da frente)
             if (fl != null && bl != null)
             {
@@ -266,11 +383,12 @@ namespace CarretaJoy
 
         void OnDestroy()
         {
-            if (mat != null && carMats != null)
-            {
-                foreach (var cm in carMats) if (cm != null) Destroy(cm);
-            }
-            carMats = null;
+            if (carMats != null) foreach (var cm in carMats) if (cm != null) Destroy(cm);
+            if (serviceMat != null) Destroy(serviceMat);
+            if (wheelMat != null) Destroy(wheelMat);
+            if (carTexs != null) foreach (var ct in carTexs) if (ct != null) Destroy(ct);
+            if (carGlowTex != null) Destroy(carGlowTex);
+            carMats = null; carTexs = null;
         }
     }
 }

@@ -109,8 +109,9 @@ namespace CarretaJoy
             // Tom sutil e natural (sem tingir pele/rosto de cores artificiais)
             float shade = Random(0.94f, 1.02f);
             Color bodyTint = new Color(shade, shade * Random(0.98f, 1.0f), shade * Random(0.96f, 1.0f), 1f);
-            // altura pela caixa das partes no mundo (o modelo vem girado do Blender)
+            // altura medida pelo Corpo (evita que coques/cabelos altos encolham a proporção corporal)
             Bounds bb = new Bounds(root.transform.position, Vector3.zero); bool any = false;
+            Bounds bodyBb = new Bounds(root.transform.position, Vector3.zero); bool hasBody = false;
             foreach (var smr in m.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
                 if (smr.sharedMesh == null) continue;
@@ -129,19 +130,22 @@ namespace CarretaJoy
                         smr.SetPropertyBlock(mpb);
                     }
                 }
+                if (pn.StartsWith("Corpo")) { bodyBb = smr.bounds; hasBody = true; }
                 if (!any) { bb = smr.bounds; any = true; } else bb.Encapsulate(smr.bounds);
             }
             var an = m.GetComponent<Animator>();
-            float h = any ? bb.size.y : 0;
+            Bounds refBb = hasBody ? bodyBb : bb;
+            float h = (hasBody || any) ? refBb.size.y : 0f;
             if ((h < 0.3f || h > 8f) && an != null && an.isHuman)
             {
                 var head = an.GetBoneTransform(HumanBodyBones.Head); var foot = an.GetBoneTransform(HumanBodyBones.LeftFoot);
-                if (head && foot) h = (head.position.y - foot.position.y) * 1.2f;
+                if (head && foot) h = (head.position.y - foot.position.y) * 1.15f;
             }
-            if (h < 0.05f) h = 1.7f;
+            if (h < 0.05f) h = 1.72f;
             float k = height / h;
-            m.transform.localScale *= k;
-            if (any) m.transform.localPosition += Vector3.up * (root.transform.position.y - bb.min.y) * k;   // pés no chão
+            float build = Random(0.96f, 1.04f);   // leve variação natural de biotipo
+            m.transform.localScale = new Vector3(m.transform.localScale.x * k * build, m.transform.localScale.y * k, m.transform.localScale.z * k * build);
+            if (hasBody || any) m.transform.localPosition += Vector3.up * (root.transform.position.y - refBb.min.y) * k;   // pés no chão
             // ossos dos pés/dedos: usados em LateUpdate para encostar a sola no chão durante a animação
             var soleList = new List<Transform>(); bool hasToes = false;
             if (an != null && an.isHuman)
@@ -183,6 +187,7 @@ namespace CarretaJoy
             if (!p.output.IsOutputValid()) p.output = AnimationPlayableOutput.Create(p.graph, "o", p.an);
             p.play = AnimationClipPlayable.Create(p.graph, clip);
             p.play.SetTime(t0);
+            p.play.SetSpeed(clip == walk && p.speed > 0.1f ? Mathf.Clamp(p.speed / 1.22f, 0.82f, 1.22f) : 1.0);
             p.output.SetSourcePlayable(p.play);
             p.cur = clip;
             if (!p.graph.IsPlaying()) p.graph.Play();
